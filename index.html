@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sukirat Singh — Creative &amp; Full Stack Developer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("portfolio-theme");
+        document.documentElement.setAttribute("data-theme", saved === "light" ? "light" : "dark");
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "dark");
+      }
+    })();
+  </script>
+</head>
+
+<body>
+  <header class="navbar" id="navbar" aria-label="Primary navigation">
+    <a href="#home" class="brand" data-scroll-target="#home">
+      <span class="brand-mark" aria-hidden="true">S</span>
+      <span class="brand-name">SUKIRAT SINGH</span>
+    </a>
+
+    <nav class="nav-right" aria-label="Main sections">
+      <ul class="nav-links" id="nav-links">
+        <li><a href="#home" class="nav-link is-active" data-nav-section="home">Home</a></li>
+        <li><a href="#about" class="nav-link" data-nav-section="about">About</a></li>
+        <li><a href="#skills" class="nav-link" data-nav-section="skills">Skills</a></li>
+        <li><a href="#projects" class="nav-link" data-nav-section="projects">Projects</a></li>
+        <li><a href="#journey" class="nav-link" data-nav-section="journey">Journey</a></li>
+        <li><a href="#contact" class="nav-link" data-nav-section="contact">Contact</a></li>
+      </ul>
+
+      <a href="#contact" class="nav-cta" data-scroll-target="#contact">
+        <span>Get In Touch</span>
+        <span class="nav-cta-arrow" aria-hidden="true">&rarr;</span>
+      </a>
+
+      <button
+        type="button"
+        class="theme-toggle"
+        id="theme-toggle"
+        aria-label="Switch to light mode"
+        title="Switch to light mode"
+      >
+        <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+        </svg>
+        <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20.4 14.5A8.5 8.5 0 0 1 9.5 3.6a8.5 8.5 0 1 0 10.9 10.9z" />
+        </svg>
+      </button>
+
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation menu" aria-expanded="false"
+        aria-controls="mobile-menu">
+        <span></span>
+        <span></span>
+      </button>
+    </nav>
+  </header>
+
+  <div class="mobile-menu" id="mobile-menu" aria-hidden="true">
+    <ul class="mobile-menu-links">
+      <li><a href="#home" class="mobile-link" data-nav-section="home">Home</a></li>
+      <li><a href="#about" class="mobile-link" data-nav-section="about">About</a></li>
+      <li><a href="#skills" class="mobile-link" data-nav-section="skills">Skills</a></li>
+      <li><a href="#projects" class="mobile-link" data-nav-section="projects">Projects</a></li>
+      <li><a href="#journey" class="mobile-link" data-nav-section="journey">Journey</a></li>
+      <li><a href="#contact" class="mobile-link" data-nav-section="contact">Contact</a></li>
+    </ul>
+  </div>
+
+  <!-- 1. EXISTING CINEMATIC HERO (PRESERVED INTACT) -->
+  <section id="home" class="scroll-sequence" aria-label="Hero showcase">
+    <div class="stage">
+      <div class="video-layer">
+        <canvas id="frame-canvas"></canvas>
+      </div>
+
+      <div class="ambient-glow" aria-hidden="true"></div>
+      <div class="vignette" aria-hidden="true"></div>
+
+      <div class="hero-content">
+        <div class="hero-eyebrow">
+          <span class="eyebrow-dot" aria-hidden="true"></span>
+          <span>Portfolio &middot; 2026</span>
+        </div>
+
+        <div class="hero-beats" aria-live="polite">
+          <div class="hero-beat" data-beat="0">
+            <p class="beat-kicker">HI, I&rsquo;M</p>
+            <h1 class="beat-title">
+              <span>SUKIRAT</span>
+              <span class="accent">SINGH</span>
+            </h1>
+          </div>
+
+          <div class="hero-beat" data-beat="1">
+            <p class="beat-kicker">I&rsquo;M A</p>
+            <h2 class="beat-title">
+              <span>FRONTEND</span>
+              <span class="accent">EXPERT</span>
+            </h2>
+          </div>
+
+          <div class="hero-beat" data-beat="2">
+            <p class="beat-kicker">I&rsquo;M A</p>
+            <h2 class="beat-title">
+              <span>UI/UX</span>
+              <span class="accent">DESIGNER</span>
+            </h2>
+          </div>
+
+          <div class="hero-beat" data-beat="3">
+            <p class="beat-kicker">I&rsquo;M A</p>
+            <h2 class="beat-title">
+              <span>FULL STACK</span>
+              <span class="accent">DEVELOPER</span>
+            </h2>
+          </div>
+        </div>
+
+        <div class="hero-cta-row">
+          <a
+            href="https://wa.me/917814947110?text=Hi%20Sukirat%2C%20I%20visited%20your%20portfolio%20and%20would%20like%20to%20connect!"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn-whatsapp"
+          >
+            <svg class="whatsapp-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path
+                d="M12.04 2C6.51 2 2.02 6.49 2.02 12.02c0 1.77.46 3.5 1.34 5.02L2 22l5.09-1.33a9.97 9.97 0 0 0 4.95 1.3h.01c5.53 0 10.02-4.49 10.02-10.02C22.07 6.49 17.57 2 12.04 2zm5.84 14.23c-.25.7-1.44 1.33-2 1.41-.51.08-1.16.11-1.88-.12-.43-.14-.99-.32-1.7-.63-2.99-1.29-4.94-4.3-5.09-4.5-.15-.2-1.21-1.61-1.21-3.07 0-1.46.77-2.18 1.04-2.48.27-.3.59-.37.79-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.25.6.84 2.06.91 2.21.08.15.13.33.03.53-.1.2-.15.33-.3.5-.15.17-.31.38-.45.51-.15.15-.3.31-.13.61.18.3.78 1.29 1.68 2.09 1.15 1.03 2.13 1.35 2.43 1.5.3.15.48.13.65-.08.18-.2.75-.87.95-1.17.2-.3.4-.25.67-.15.27.1 1.74.82 2.04.97.3.15.5.22.57.35.08.13.08.73-.17 1.43z"
+              />
+            </svg>
+            <span>Chat on WhatsApp</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="scroll-indicator" id="scroll-hint" aria-hidden="true">
+        <span class="mouse-icon">
+          <span class="mouse-wheel"></span>
+        </span>
+        <span class="scroll-indicator-text">SCROLL TO EXPLORE</span>
+      </div>
+
+      <div class="progress-dots" aria-hidden="true">
+        <span class="progress-dot is-active" data-dot="0"></span>
+        <span class="progress-dot" data-dot="1"></span>
+        <span class="progress-dot" data-dot="2"></span>
+        <span class="progress-dot" data-dot="3"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Seamless cinematic horizon transition into remaining sections -->
+  <div class="portfolio-sections">
+    <div class="hero-bridge" aria-hidden="true">
+      <div class="hero-bridge-line"></div>
+    </div>
+
+    <!-- 2. ABOUT ME SECTION -->
+    <section id="about" class="section about-section" aria-labelledby="about-heading">
+      <div class="section-glow section-glow--gold" data-parallax="0.06" aria-hidden="true"></div>
+      <div class="container">
+        <div class="about-grid">
+          <div class="about-visual" data-reveal>
+            <div class="portrait-card" data-tilt>
+              <div class="portrait-frame">
+                <img src="frames/frame_0001.jpg" alt="Sukirat Singh — Full Stack Developer portrait" loading="lazy" />
+                <div class="portrait-scrim" aria-hidden="true"></div>
+              </div>
+              <div class="portrait-caption">
+                <span class="caption-label">Education</span>
+                <p class="caption-value">BCA &mdash; Lovely Professional University</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="about-copy">
+            <div class="section-eyebrow" data-reveal>
+              <span class="eyebrow-dot" aria-hidden="true"></span>
+              <span>01 &middot; Introduction</span>
+            </div>
+
+            <h2 id="about-heading" class="section-heading" data-reveal>
+              <span>A LITTLE</span>
+              <span class="accent">ABOUT ME</span>
+            </h2>
+
+            <p class="about-lead" data-reveal>
+              I&rsquo;m <strong>Sukirat Singh</strong>,an aspiring Full Stack Web Developer and BCA student at
+              <strong>Lovely Professional University</strong>.
+            </p>
+
+            <p class="about-body" data-reveal>
+              I love turning ideas into interactive digital experiences. My interest lies in building modern websites,
+              designing clean user interfaces, and exploring how
+              &mdash;frontend and backend technologies work together.
+              I'm continuously learning and experimenting with technologies like HTML, CSS, JavaScript, React, Node.js
+              and MongoDB to improve my development skills and build meaningful projects.
+              I believe great development comes from curiosity, creativity and consistent learning. I'm always looking
+              for new challenges that help me grow as a developer and create something different.
+            </p>
+
+            <p class="about-body" data-reveal>
+              Every project in my learning journey pushes me to write cleaner code, deepen my
+              understanding of full-stack architecture, and explore thoughtful interactions that
+              elevate everyday web products.
+            </p>
+
+            <div class="about-pillars" data-reveal>
+              <div class="pillar-item">
+                <span class="pillar-title">Full Stack Craft</span>
+                <span class="pillar-desc">End-to-end web apps with clean architecture</span>
+              </div>
+              <div class="pillar-item">
+                <span class="pillar-title">Modern Interfaces</span>
+                <span class="pillar-desc">Refined typography, hierarchy &amp; smooth motion</span>
+              </div>
+            </div>
+
+            <div class="about-actions" data-reveal>
+              <button type="button" class="btn-glass" id="cv-btn" aria-describedby="cv-status">
+                <span>Download CV</span>
+                <span class="btn-arrow" aria-hidden="true">&darr;</span>
+              </button>
+              <span class="cv-note" id="cv-status">
+                CV file not attached yet &mdash; add your PDF to connect this button.
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. SKILLS & TECHNOLOGIES SECTION -->
+    <section id="skills" class="section skills-section" aria-labelledby="skills-heading">
+      <!-- Subtle sweeping background arcs matching reference -->
+      <svg class="skills-bg-arcs" viewBox="0 0 1440 900" fill="none" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="skillsArcGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#e2bc89" stop-opacity="0" />
+            <stop offset="55%" stop-color="#e2bc89" stop-opacity="0.34" />
+            <stop offset="100%" stop-color="#e2bc89" stop-opacity="0.06" />
+          </linearGradient>
+          <linearGradient id="skillsArcGrad2" x1="20%" y1="100%" x2="100%" y2="20%">
+            <stop offset="0%" stop-color="#e2bc89" stop-opacity="0.04" />
+            <stop offset="50%" stop-color="#e2bc89" stop-opacity="0.28" />
+            <stop offset="100%" stop-color="#e2bc89" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <path d="M 920 110 C 1180 70, 1370 155, 1465 305" stroke="url(#skillsArcGrad1)" stroke-width="1.2" />
+        <path d="M 760 915 C 1020 790, 1285 735, 1460 742" stroke="url(#skillsArcGrad2)" stroke-width="1.2" />
+      </svg>
+
+      <div class="container skills-container">
+        <div class="skills-layout">
+          <!-- LEFT COLUMN (~40%) -->
+          <div class="skills-intro">
+            <div class="section-eyebrow" data-reveal>
+              <span class="eyebrow-dot" aria-hidden="true"></span>
+              <span>02 &middot; Capabilities</span>
+            </div>
+
+            <h2 id="skills-heading" class="skills-heading" data-reveal>
+              <span>MY TECH</span>
+              <span class="accent">STACK</span>
+            </h2>
+
+            <p class="skills-supporting" data-reveal>
+              Tools I use to turn ideas into digital experiences.
+            </p>
+
+            <div class="skills-divider" data-reveal aria-hidden="true"></div>
+
+            <div class="skills-mantra-wrap" data-reveal>
+              <p class="skills-mantra" aria-label="Design. Build. Improve.">
+                <span>DESIGN.</span>
+                <span>BUILD.</span>
+                <span class="accent">IMPROVE.</span>
+              </p>
+
+              <!-- Orbital golden hairline + glowing point -->
+              <svg class="mantra-orbit-svg" viewBox="0 0 460 220" fill="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="orbitStroke" x1="0%" y1="50%" x2="100%" y2="50%">
+                    <stop offset="0%" stop-color="#e2bc89" stop-opacity="0.1" />
+                    <stop offset="50%" stop-color="#e2bc89" stop-opacity="0.45" />
+                    <stop offset="100%" stop-color="#e2bc89" stop-opacity="0.15" />
+                  </linearGradient>
+                  <radialGradient id="orbitNodeGlow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#fff4de" stop-opacity="1" />
+                    <stop offset="32%" stop-color="#e2bc89" stop-opacity="0.7" />
+                    <stop offset="100%" stop-color="#e2bc89" stop-opacity="0" />
+                  </radialGradient>
+                </defs>
+                <ellipse
+                  cx="225"
+                  cy="112"
+                  rx="196"
+                  ry="54"
+                  transform="rotate(-17 225 112)"
+                  stroke="url(#orbitStroke)"
+                  stroke-width="1"
+                />
+                <ellipse
+                  cx="232"
+                  cy="116"
+                  rx="172"
+                  ry="38"
+                  transform="rotate(-11 232 116)"
+                  stroke="rgba(226, 188, 137, 0.16)"
+                  stroke-width="0.85"
+                />
+                <g class="orbit-spark">
+                  <circle cx="348" cy="70" r="18" fill="url(#orbitNodeGlow)" />
+                  <circle cx="348" cy="70" r="2.6" fill="#fff5df" />
+                </g>
+              </svg>
+            </div>
+
+            <!-- Realistic dark rim-lit laptop visual near bottom-left -->
+            <div class="skills-laptop" data-reveal aria-hidden="true">
+              <div class="laptop-backlight"></div>
+              <svg class="laptop-svg" viewBox="0 0 460 190" fill="none">
+                <defs>
+                  <linearGradient id="lidBody" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#17171b" />
+                    <stop offset="65%" stop-color="#282628" />
+                    <stop offset="100%" stop-color="#4e4031" />
+                  </linearGradient>
+                  <linearGradient id="lidRim" x1="15%" y1="0%" x2="100%" y2="95%">
+                    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16" />
+                    <stop offset="55%" stop-color="#e2bc89" stop-opacity="0.72" />
+                    <stop offset="100%" stop-color="#f7dfb8" stop-opacity="0.92" />
+                  </linearGradient>
+                  <linearGradient id="rockShade" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#141315" />
+                    <stop offset="50%" stop-color="#1b1815" />
+                    <stop offset="100%" stop-color="#050507" />
+                  </linearGradient>
+                  <linearGradient id="rockCrest" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#e2bc89" stop-opacity="0.06" />
+                    <stop offset="48%" stop-color="#e2bc89" stop-opacity="0.58" />
+                    <stop offset="100%" stop-color="#e2bc89" stop-opacity="0.05" />
+                  </linearGradient>
+                </defs>
+
+                <!-- Laptop base deck -->
+                <path d="M 96 121 L 236 127 L 234 132 L 94 126 Z" fill="#1c1b1e" />
+                <path d="M 96 121 L 236 127" stroke="rgba(226, 188, 137, 0.55)" stroke-width="1.2" />
+
+                <!-- Laptop open lid (rear metallic view with golden rim catchlight) -->
+                <path
+                  d="M 155 44 C 156 41, 159 39, 162 39 L 278 49 C 281 49.5, 283 52, 282 55 L 253 128 L 139 122 Z"
+                  fill="url(#lidBody)"
+                />
+                <path
+                  d="M 155 44 C 156 41, 159 39, 162 39 L 278 49 C 281 49.5, 283 52, 282 55 L 253 128"
+                  stroke="url(#lidRim)"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                />
+                <!-- Subtle center crest on laptop lid -->
+                <circle cx="212" cy="84" r="7" fill="rgba(0, 0, 0, 0.34)" />
+                <path d="M 212 75 C 214 73, 215.5 71.5, 214.5 70 C 213 70.2, 211.5 72, 212 75 Z" fill="rgba(0, 0, 0, 0.34)" />
+
+                <!-- Dark sculpted rock ridge beneath laptop -->
+                <path
+                  d="M 0 156 L 62 135 L 122 126 L 195 129 L 274 134 L 348 152 L 435 178 L 460 190 L 0 190 Z"
+                  fill="url(#rockShade)"
+                />
+                <path
+                  d="M 28 147 L 95 130 L 185 128 L 272 135 L 352 154 L 420 175"
+                  stroke="url(#rockCrest)"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                />
+                <path d="M 110 150 L 176 141 L 245 152 L 302 169" stroke="rgba(226, 188, 137, 0.16)" stroke-width="1" />
+              </svg>
+            </div>
+          </div>
+
+          <!-- RIGHT COLUMN (~60% - 2x2 Technology Panels) -->
+          <div class="skills-panels">
+            <!-- 01. FRONTEND -->
+            <article class="tech-panel tech-panel--wide" data-reveal>
+              <header class="tech-panel-head">
+                <span class="tech-panel-num">01.</span>
+                <h3 class="tech-panel-title">FRONTEND</h3>
+                <span class="tech-panel-rule" aria-hidden="true"></span>
+              </header>
+              <div class="tech-tiles tech-tiles--four">
+                <div class="tech-tile">
+                  <div class="tech-box" aria-hidden="true">
+                    <!-- Official HTML5 Icon -->
+                    <svg viewBox="0 0 32 32" fill="none">
+                      <path
+                        d="M6 4h20l-1.8 20.6L16 27l-8.2-2.4L6 4zm4 6.2.4 4.3h8.8l-.3 3.4-2.9.8-2.9-.8-.2-2h-3l.4 4.5 5.7 1.6 5.7-1.6.8-8.9H13l-.2-2.3h10.1l.3-3H10z"
+                        fill="currentColor"
+                      />
+                    </svg>
+                  </div>
+                  <span class="tech-label">HTML</span>
+                </div>
+
+                <div class="tech-tile">
+                  <div class="tech-box" aria-hidden="true">
+                    <!-- Official CSS3 Icon -->
+                    <svg viewBox="0 0 32 32" fill="none">
+                      <path
+                        d="M6 4h20l-1.8 20.6L16 27l-8.2-2.4L6 4zm3.7 5.8.3 3h8.9l-8.6 3.5.3 2.9h11.1l-.4 3.5-3.3.9-3.3-.9-.2-2.1h-3l.4 4.5 6.1 1.7 6.1-1.7.9-9.1H14.5l8.3-3.4.3-2.8H9.7z"
+                        fill="currentColor"
+                      />
+                    </svg>
+                  </div>
+                  <span class="tech-label">CSS</span>
+                </div>
+
+                <div class="tech-tile">
+                  <div class="tech-box" aria-hidden="true">
+                    <!-- Official JavaScript Badge Icon -->
+                    <svg viewBox="0 0 32 32" fill="none">
+                      <path
+                        fill-rule="evenodd"
+                        clip-rule="evenodd"
+                        d="M5.5 5.5h21v21h-21v-21zm10.8 14.3c0 1.9-1.1 2.9-2.8 2.9-1.4 0-2.3-.7-2.8-1.6l1.6-1c.3.5.6.9 1.2.9.6 0 1-.2 1-1.2v-5.7h1.8v5.7zm5.9 2.9c-1.8 0-3-.9-3.6-2.1l1.6-.9c.4.7.9 1.3 1.9 1.3.8 0 1.3-.4 1.3-1 0-.7-.5-.9-1.5-1.3l-.5-.2c-1.5-.6-2.4-1.4-2.4-3.1 0-1.5 1.2-2.7 3-2.7 1.3 0 2.3.5 2.9 1.7l-1.6 1c-.3-.6-.7-.9-1.3-.9-.6 0-1 .4-1 .9 0 .6.4.9 1.3 1.3l.5.2c1.7.7 2.7 1.5 2.7 3.2 0 1.8-1.5 2.8-3.3 2.8z"
+                        fill="currentColor"
+                      />
+                    </svg>
+                  </div>
+                  <span class="tech-label">JavaScript</span>
+                </div>
+
+                <div class="tech-tile">
+                  <div class="tech-box" aria-hidden="true">
+                    <!-- Official React.js Atom Icon -->
+                    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6">
+                      <circle cx="16" cy="16" r="2.2" fill="currentColor" stroke="none" />
+                      <ellipse cx="16" cy="16" rx="11.5" ry="4.5" />
+                      <ellipse cx="16" cy="16" rx="11.5" ry="4.5" transform="rotate(60 16 16)" />
+                      <ellipse cx="16" cy="16" rx="11.5" ry="4.5" transform="rotate(120 16 16)" />
+                    </svg>
+                  </div>
+                  <span class="tech-label">React.js</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- 02. BACKEND -->
+            <article class="tech-panel" data-reveal>
+              <header class="tech-panel-head">
+                <span class="tech-panel-num">02.</span>
+                <h3 class="tech-panel-title">BACKEND</h3>
+                <span class="tech-panel-rule" aria-hidden="true"></span>
+              </header>
+              <div class="tech-tiles tech-tiles--two">
+                <div class="tech-tile">
+                  <div class="tech-box" aria-hidden="true">
+                    <!-- Official Node.js Hexagon JS Icon -->
+                    <svg viewBox="0 0 32 32" fill="none">
+                      <polygon
+                        points="16,3.5 27,9.8 27,22.2 16,28.5 5,22.2 5,9.8"
+                        stroke="currentColor"
+                        stroke-width="1.75"
+                        stroke-linejoin="round"
+                      />
+                      <text
+                        x="16"
+                        y="19.5"
+                        text-anchor="middle"
+                        fill="currentColor"
+                        font-size="10.5"
+                        font-weight="700"
+                        font-family="Plus Jakarta Sans, sans-serif"
+                      >
+                        JS
+                      </text>
+                    </svg>
+                  </div>
+                  <span class="tech-label">Node.js</span>
+                </div>
+
+                <div class="tech-tile">
+                  <div class="tech-box" aria-hidden="true">
+                    <!-- Express.js Monogram Icon -->
+                    <svg viewBox="0 0 32 32" fill="none">
+                      <text
+                        x="16"
+                        y="20.5"
+                        text-anchor="middle"
+                        fill="currentColor"
+                        font-size="14"
+                        font-weight="500"
+                        letter-spacing="0.06em"
+                        font-family="Plus Jakarta Sans, sans-serif"
+                      >
+                        EX
+                      </text>
+                    </svg>
+                  </div>
+                  <span class="tech-label">Express.js</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- 03. DATABASE -->
+            <article class="tech-panel tech-panel--wide" data-reveal>
+              <header class="tech-panel-head">
+                <span class="tech-panel-num">03.</span>
+                <h3 class="tech-panel-title">DATABASE</h3>
+                <span class="tech-panel-rule" aria-hidden="true"></span>
+              </header>
+              <div class="tech-tiles tech-tiles--two">
+                <div class="tech-tile">
+                  <div class="tech-box" aria-hidden="true">
+                    <!-- Official MongoDB Leaf Icon -->
+                    <svg viewBox="0 0 32 32" fill="none">
+                      <path
+                        d="M16 4c4.5 4.8 6.8 9.2 6.8 13.4 0 4.1-2.6 7.4-6 8.7l-.8 2.4-.8-2.4c-3.4-1.3-6-4.6-6-8.7C9.2 13.2 11.5 8.8 16 4z"
+                        fill="currentColor"
+                      />
+                      <path d="M16 9.5v16" stroke="var(--tech-box-bg, #141418)" stroke-width="1.4" stroke-linecap="round" />
+                    </svg>
+                  </div>
+                  <span class="tech-label">MongoDB</span>
+                </div>
+
+                <div class="tech-tile">
+                  <div class="tech-box" aria-hidden="true">
+                    <!-- Relational SQL Database Icon -->
+                    <svg viewBox="0 0 32 32" fill="none">
+                      <ellipse cx="16" cy="8" rx="9" ry="3.2" fill="currentColor" />
+                      <path
+                        d="M7 11.4v4.2c0 1.8 4 3.2 9 3.2s9-1.4 9-3.2v-4.2c-2.2 1.3-5.4 2-9 2s-6.8-.7-9-2z"
+                        fill="currentColor"
+                      />
+                      <path
+                        d="M7 17.8V22c0 1.8 4 3.2 9 3.2s9-1.4 9-3.2v-4.2c-2.2 1.3-5.4 2-9 2s-6.8-.7-9-2z"
+                        fill="currentColor"
+                      />
+                    </svg>
+                  </div>
+                  <span class="tech-label">SQL</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- 04. TOOLS -->
+            <article class="tech-panel" data-reveal>
+              <header class="tech-panel-head">
+                <span class="tech-panel-num">04.</span>
+                <h3 class="tech-panel-title">TOOLS</h3>
+                <span class="tech-panel-rule" aria-hidden="true"></span>
+              </header>
+              <div class="tech-tiles tech-tiles--three">
+                <div class="tech-tile">
+                  <div class="tech-box" aria-hidden="true">
+                    <!-- Official Git Branch Icon -->
+                    <svg viewBox="0 0 32 32" fill="none">
+                      <path
+                        fill-rule="evenodd"
+                        clip-rule="evenodd"
+                        d="M27.4 14.6 17.4 4.6a2 2 0 0 0-2.8 0l-2.1 2.1 2.6 2.6a2.3 2.3 0 0 1 3 3l2.5 2.5a2.3 2.3 0 1 1-1.4 1.4l-2.3-2.3v6.2a2.3 2.3 0 1 1-1.9-.1v-6.3a2.3 2.3 0 0 1-1.2-3l-2.6-2.6-6.6 6.5a2 2 0 0 0 0 2.8l10 10a2 2 0 0 0 2.8 0l10-10a2 2 0 0 0 0-2.8z"
+                        fill="currentColor"
+                      />
+                    </svg>
+                  </div>
+                  <span class="tech-label">Git</span>
+                </div>
+
+                <div class="tech-tile">
+                  <div class="tech-box" aria-hidden="true">
+                    <!-- Official GitHub Octocat Icon -->
+                    <svg viewBox="0 0 32 32" fill="none">
+                      <path
+                        fill-rule="evenodd"
+                        clip-rule="evenodd"
+                        d="M16 4.5C9.6 4.5 4.5 9.6 4.5 16c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C27.5 9.6 22.4 4.5 16 4.5z"
+                        fill="currentColor"
+                      />
+                    </svg>
+                  </div>
+                  <span class="tech-label">GitHub</span>
+                </div>
+
+                <div class="tech-tile">
+                  <div class="tech-box" aria-hidden="true">
+                    <!-- Official VS Code Ribbon Icon -->
+                    <svg viewBox="0 0 32 32" fill="none">
+                      <path
+                        d="M22.2 4.5 11.7 14l-4.5-3.4-2.2 1.1v8.6l2.2 1.1 4.5-3.4 10.5 9.5 4.8-2.3V6.8l-4.8-2.3zm-.5 6.4v10.2L15.1 16l6.6-5.1z"
+                        fill="currentColor"
+                      />
+                    </svg>
+                  </div>
+                  <span class="tech-label">VS Code</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. FEATURED PROJECTS SECTION -->
+    <section id="projects" class="section projects-section" aria-labelledby="projects-heading">
+      <div class="section-glow section-glow--gold" data-parallax="0.05" aria-hidden="true"></div>
+      <div class="container">
+        <header class="section-header section-header--split" data-reveal>
+          <div>
+            <div class="section-eyebrow">
+              <span class="eyebrow-dot" aria-hidden="true"></span>
+              <span>03 &middot; Portfolio Archive</span>
+            </div>
+            <h2 id="projects-heading" class="section-heading">
+              <span>SELECTED</span>
+              <span class="accent">WORKS</span>
+            </h2>
+          </div>
+          <p class="section-subtitle">
+            Editable project showcase templates ready for your screenshots, repositories, and live deployments.
+          </p>
+        </header>
+
+        <div class="projects-grid">
+          <!-- Project Slot 01 -->
+          <article class="project-card" data-reveal data-tilt>
+            <div class="project-media">
+              <div class="project-placeholder-art project-placeholder-art--one" aria-hidden="true">
+                <div class="placeholder-grid"></div>
+                <span class="placeholder-label">Preview Screenshot Slot 01</span>
+              </div>
+              <span class="project-index">01</span>
+            </div>
+            <div class="project-body">
+              <div class="project-meta">
+                <span class="project-badge">Editable Slot</span>
+                <h3 class="project-title">Full Stack Web Application</h3>
+              </div>
+              <p class="project-desc">
+                Replace this description with your featured full-stack project overview, core problem solved, and
+                architecture highlights.
+              </p>
+              <ul class="project-tags" aria-label="Technologies used">
+                <li>React.js</li>
+                <li>Node.js</li>
+                <li>Express.js</li>
+                <li>MongoDB</li>
+              </ul>
+              <div class="project-actions">
+                <button type="button" class="btn-glass btn-sm"
+                  data-placeholder-action="Live Demo URL not configured yet">
+                  <span>Live Demo</span>
+                  <span class="btn-arrow" aria-hidden="true">&nearr;</span>
+                </button>
+                <button type="button" class="btn-outline btn-sm"
+                  data-placeholder-action="GitHub repository URL not configured yet">
+                  <span>GitHub</span>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <!-- Project Slot 02 -->
+          <article class="project-card" data-reveal data-tilt>
+            <div class="project-media">
+              <div class="project-placeholder-art project-placeholder-art--two" aria-hidden="true">
+                <div class="placeholder-grid"></div>
+                <span class="placeholder-label">Preview Screenshot Slot 02</span>
+              </div>
+              <span class="project-index">02</span>
+            </div>
+            <div class="project-body">
+              <div class="project-meta">
+                <span class="project-badge">Editable Slot</span>
+                <h3 class="project-title">UI/UX &amp; Interactive Product</h3>
+              </div>
+              <p class="project-desc">
+                Replace this description with your interface design or frontend product build, highlighting usability
+                and visual system details.
+              </p>
+              <ul class="project-tags" aria-label="Technologies used">
+                <li>HTML</li>
+                <li>CSS</li>
+                <li>JavaScript</li>
+                <li>React.js</li>
+              </ul>
+              <div class="project-actions">
+                <button type="button" class="btn-glass btn-sm"
+                  data-placeholder-action="Live Demo URL not configured yet">
+                  <span>Live Demo</span>
+                  <span class="btn-arrow" aria-hidden="true">&nearr;</span>
+                </button>
+                <button type="button" class="btn-outline btn-sm"
+                  data-placeholder-action="GitHub repository URL not configured yet">
+                  <span>GitHub</span>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <!-- Project Slot 03 -->
+          <article class="project-card" data-reveal data-tilt>
+            <div class="project-media">
+              <div class="project-placeholder-art project-placeholder-art--three" aria-hidden="true">
+                <div class="placeholder-grid"></div>
+                <span class="placeholder-label">Preview Screenshot Slot 03</span>
+              </div>
+              <span class="project-index">03</span>
+            </div>
+            <div class="project-body">
+              <div class="project-meta">
+                <span class="project-badge">Editable Slot</span>
+                <h3 class="project-title">Database-Driven Platform</h3>
+              </div>
+              <p class="project-desc">
+                Replace this description with another key build showcasing data modeling, authentication, API design,
+                and responsive layout craft.
+              </p>
+              <ul class="project-tags" aria-label="Technologies used">
+                <li>JavaScript</li>
+                <li>Node.js</li>
+                <li>SQL</li>
+                <li>Git</li>
+              </ul>
+              <div class="project-actions">
+                <button type="button" class="btn-glass btn-sm"
+                  data-placeholder-action="Live Demo URL not configured yet">
+                  <span>Live Demo</span>
+                  <span class="btn-arrow" aria-hidden="true">&nearr;</span>
+                </button>
+                <button type="button" class="btn-outline btn-sm"
+                  data-placeholder-action="GitHub repository URL not configured yet">
+                  <span>GitHub</span>
+                </button>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <p class="placeholder-notice" id="project-toast" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <!-- 5. EDUCATION & JOURNEY SECTION -->
+    <section id="journey" class="section journey-section" aria-labelledby="journey-heading">
+      <div class="container">
+        <header class="section-header" data-reveal>
+          <div class="section-eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span>04 &middot; Education &amp; Growth</span>
+          </div>
+          <h2 id="journey-heading" class="section-heading">
+            <span>MY</span>
+            <span class="accent">JOURNEY</span>
+          </h2>
+        </header>
+
+        <div class="timeline" id="journey-timeline">
+          <div class="timeline-track" aria-hidden="true">
+            <div class="timeline-fill" id="timeline-fill"></div>
+          </div>
+
+          <article class="timeline-item" data-reveal>
+            <div class="timeline-node" aria-hidden="true"></div>
+            <div class="timeline-card">
+              <span class="timeline-tag">Academic Foundation</span>
+              <h3 class="timeline-title">BCA &mdash; Lovely Professional University</h3>
+              <p class="timeline-desc">
+                Pursuing my Bachelor of Computer Applications at Lovely Professional University,
+                strengthening core computer science fundamentals, programming logic, and database systems.
+              </p>
+            </div>
+          </article>
+
+          <article class="timeline-item" data-reveal>
+            <div class="timeline-node" aria-hidden="true"></div>
+            <div class="timeline-card">
+              <span class="timeline-tag">Web Development</span>
+              <h3 class="timeline-title">Full Stack Engineering Path</h3>
+              <p class="timeline-desc">
+                Progressed from semantic HTML, modern CSS, and JavaScript into building dynamic
+                interfaces with React.js alongside backend APIs using Node.js, Express.js, MongoDB, and SQL.
+              </p>
+            </div>
+          </article>
+
+          <article class="timeline-item" data-reveal>
+            <div class="timeline-node" aria-hidden="true"></div>
+            <div class="timeline-card">
+              <span class="timeline-tag">Design &amp; Motion</span>
+              <h3 class="timeline-title">UI/UX &amp; Creative Development</h3>
+              <p class="timeline-desc">
+                Focusing on visual storytelling, editorial typography, layout precision, and smooth
+                scroll-driven experiences that unite engineering rigor with aesthetic depth.
+              </p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. CERTIFICATIONS & ACHIEVEMENTS SECTION -->
+    <section id="certifications" class="section certs-section" aria-labelledby="certs-heading">
+      <div class="section-glow section-glow--blue" data-parallax="0.04" aria-hidden="true"></div>
+      <div class="container">
+        <header class="section-header" data-reveal>
+          <div class="section-eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span>05 &middot; Credentials</span>
+          </div>
+          <h2 id="certs-heading" class="section-heading">
+            <span>CERTIFICATIONS &amp;</span>
+            <span class="accent">ACHIEVEMENTS</span>
+          </h2>
+          <p class="section-subtitle">
+            Structured credential templates ready for your verified certificates, technical courses, and milestones.
+          </p>
+        </header>
+
+        <div class="certs-grid">
+          <article class="cert-card" data-reveal>
+            <div class="cert-top">
+              <span class="cert-kind">Certificate &middot; Editable Slot</span>
+              <span class="cert-year">Year</span>
+            </div>
+            <h3 class="cert-title">Full Stack Web Development Certificate</h3>
+            <p class="cert-issuer">Issuing Organization / Platform Placeholder</p>
+            <p class="cert-note">Add your certificate title, issuing body, completion date, and verification link.</p>
+          </article>
+
+          <article class="cert-card" data-reveal>
+            <div class="cert-top">
+              <span class="cert-kind">Course &middot; Editable Slot</span>
+              <span class="cert-year">Year</span>
+            </div>
+            <h3 class="cert-title">UI/UX &amp; Frontend Architecture Course</h3>
+            <p class="cert-issuer">Issuing Organization / Platform Placeholder</p>
+            <p class="cert-note">Add technical coursework highlights, skills covered, and credential reference.</p>
+          </article>
+
+          <article class="cert-card" data-reveal>
+            <div class="cert-top">
+              <span class="cert-kind">Milestone &middot; Editable Slot</span>
+              <span class="cert-year">Year</span>
+            </div>
+            <h3 class="cert-title">Academic or Hackathon Achievement</h3>
+            <p class="cert-issuer">Lovely Professional University / Event Placeholder</p>
+            <p class="cert-note">Add notable hackathons, coding milestones, or university recognitions here.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. CONTACT SECTION -->
+    <section id="contact" class="section contact-section" aria-labelledby="contact-heading">
+      <div class="section-glow section-glow--gold" data-parallax="-0.04" aria-hidden="true"></div>
+      <div class="container">
+        <div class="contact-grid">
+          <div class="contact-info">
+            <div class="section-eyebrow" data-reveal>
+              <span class="eyebrow-dot" aria-hidden="true"></span>
+              <span>06 &middot; Contact</span>
+            </div>
+
+            <h2 id="contact-heading" class="section-heading" data-reveal>
+              <span>LET&rsquo;S BUILD</span>
+              <span>SOMETHING GREAT</span>
+              <span class="accent">TOGETHER</span>
+            </h2>
+
+            <p class="contact-lead" data-reveal>
+              Have a project idea, collaboration, or opportunity in mind? Reach out using the form
+              or connect once your direct social profile links are added below.
+            </p>
+
+            <div class="social-list" data-reveal>
+              <div class="social-item">
+                <span class="social-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                    <path
+                      d="M9 19c-4.5 1.4-4.5-2.5-6-3m12 6v-3.5a3 3 0 0 0-.9-2.3c3-.3 6.2-1.5 6.2-6.7a5.2 5.2 0 0 0-1.4-3.6 4.8 4.8 0 0 0-.1-3.6s-1.1-.4-3.7 1.4a12.8 12.8 0 0 0-6.8 0C5.7 2.5 4.6 2.9 4.6 2.9a4.8 4.8 0 0 0-.1 3.6A5.2 5.2 0 0 0 3.1 10c0 5.2 3.2 6.4 6.2 6.7a3 3 0 0 0-.9 2.3V22" />
+                  </svg>
+                </span>
+                <div>
+                  <span class="social-label">GitHub</span>
+                  <span class="social-placeholder">Add your GitHub profile URL</span>
+                </div>
+              </div>
+
+              <div class="social-item">
+                <span class="social-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                    <rect x="3" y="3" width="18" height="18" rx="3" />
+                    <path d="M8 11v5M8 8v.01M12 16v-5c0-1.1.9-2 2-2s2 .9 2 2v5" stroke-linecap="round" />
+                  </svg>
+                </span>
+                <div>
+                  <span class="social-label">LinkedIn</span>
+                  <span class="social-placeholder">Add your LinkedIn profile URL</span>
+                </div>
+              </div>
+
+              <div class="social-item">
+                <span class="social-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                    <rect x="3" y="3" width="18" height="18" rx="5" />
+                    <circle cx="12" cy="12" r="4" />
+                    <circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" />
+                  </svg>
+                </span>
+                <div>
+                  <span class="social-label">Instagram</span>
+                  <span class="social-placeholder">Add your Instagram handle</span>
+                </div>
+              </div>
+
+              <div class="social-item">
+                <span class="social-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                    <rect x="3" y="5" width="18" height="14" rx="2.5" />
+                    <path d="m4 7 8 6 8-6" />
+                  </svg>
+                </span>
+                <div>
+                  <span class="social-label">Email</span>
+                  <span class="social-placeholder">Add your email address</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <form class="contact-form" id="contact-form" novalidate data-reveal>
+            <input type="text" name="website" id="contact-website" class="hp-field" tabindex="-1" autocomplete="off"
+              aria-hidden="true" />
+            <div class="form-row">
+              <div class="form-field">
+                <label for="contact-name">Name</label>
+                <input id="contact-name" name="name" type="text" placeholder="Your full name" autocomplete="name"
+                  required />
+                <span class="field-error" id="error-name"></span>
+              </div>
+
+              <div class="form-field">
+                <label for="contact-email">Email</label>
+                <input id="contact-email" name="email" type="email" placeholder="you@example.com" autocomplete="email"
+                  required />
+                <span class="field-error" id="error-email"></span>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="contact-subject">Subject</label>
+              <input id="contact-subject" name="subject" type="text" placeholder="Project inquiry or collaboration"
+                required />
+              <span class="field-error" id="error-subject"></span>
+            </div>
+
+            <div class="form-field">
+              <label for="contact-message">Message</label>
+              <textarea id="contact-message" name="message" rows="5"
+                placeholder="Tell me about what you would like to build..." required></textarea>
+              <span class="field-error" id="error-message"></span>
+            </div>
+
+            <div class="form-footer">
+              <div class="form-actions">
+                <button type="submit" class="btn-glass btn-submit" id="contact-submit">
+                  <span class="btn-label">Send Message</span>
+                  <span class="btn-arrow" aria-hidden="true">&rarr;</span>
+                </button>
+                <a
+                  href="https://wa.me/917814947110?text=Hi%20Sukirat%2C%20I%20visited%20your%20portfolio%20and%20would%20like%20to%20connect!"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn-whatsapp"
+                >
+                  <svg class="whatsapp-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path
+                      d="M12.04 2C6.51 2 2.02 6.49 2.02 12.02c0 1.77.46 3.5 1.34 5.02L2 22l5.09-1.33a9.97 9.97 0 0 0 4.95 1.3h.01c5.53 0 10.02-4.49 10.02-10.02C22.07 6.49 17.57 2 12.04 2zm5.84 14.23c-.25.7-1.44 1.33-2 1.41-.51.08-1.16.11-1.88-.12-.43-.14-.99-.32-1.7-.63-2.99-1.29-4.94-4.3-5.09-4.5-.15-.2-1.21-1.61-1.21-3.07 0-1.46.77-2.18 1.04-2.48.27-.3.59-.37.79-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.25.6.84 2.06.91 2.21.08.15.13.33.03.53-.1.2-.15.33-.3.5-.15.17-.31.38-.45.51-.15.15-.3.31-.13.61.18.3.78 1.29 1.68 2.09 1.15 1.03 2.13 1.35 2.43 1.5.3.15.48.13.65-.08.18-.2.75-.87.95-1.17.2-.3.4-.25.67-.15.27.1 1.74.82 2.04.97.3.15.5.22.57.35.08.13.08.73-.17 1.43z"
+                    />
+                  </svg>
+                  <span>Chat on WhatsApp</span>
+                </a>
+              </div>
+              <p class="form-status" id="form-status" aria-live="polite"></p>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. FOOTER -->
+    <footer class="site-footer" aria-label="Footer">
+      <div class="container">
+        <div class="footer-top">
+          <a href="#home" class="brand" data-scroll-target="#home">
+            <span class="brand-mark" aria-hidden="true">S</span>
+            <span class="brand-name">SUKIRAT SINGH</span>
+          </a>
+
+          <ul class="footer-links">
+            <li><a href="#home" data-scroll-target="#home">Home</a></li>
+            <li><a href="#about" data-scroll-target="#about">About</a></li>
+            <li><a href="#skills" data-scroll-target="#skills">Skills</a></li>
+            <li><a href="#projects" data-scroll-target="#projects">Projects</a></li>
+            <li><a href="#journey" data-scroll-target="#journey">Journey</a></li>
+            <li><a href="#contact" data-scroll-target="#contact">Contact</a></li>
+          </ul>
+
+          <div class="footer-socials" aria-label="Social placeholders">
+            <a href="#contact" class="footer-social-btn" data-scroll-target="#contact"
+              aria-label="GitHub (configure in Contact)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path
+                  d="M9 19c-4.5 1.4-4.5-2.5-6-3m12 6v-3.5a3 3 0 0 0-.9-2.3c3-.3 6.2-1.5 6.2-6.7a5.2 5.2 0 0 0-1.4-3.6 4.8 4.8 0 0 0-.1-3.6s-1.1-.4-3.7 1.4a12.8 12.8 0 0 0-6.8 0C5.7 2.5 4.6 2.9 4.6 2.9a4.8 4.8 0 0 0-.1 3.6A5.2 5.2 0 0 0 3.1 10c0 5.2 3.2 6.4 6.2 6.7a3 3 0 0 0-.9 2.3V22" />
+              </svg>
+            </a>
+            <a href="#contact" class="footer-social-btn" data-scroll-target="#contact"
+              aria-label="LinkedIn (configure in Contact)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                <rect x="3" y="3" width="18" height="18" rx="3" />
+                <path d="M8 11v5M8 8v.01M12 16v-5c0-1.1.9-2 2-2s2 .9 2 2v5" stroke-linecap="round" />
+              </svg>
+            </a>
+            <a href="#contact" class="footer-social-btn" data-scroll-target="#contact"
+              aria-label="Instagram (configure in Contact)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                <rect x="3" y="3" width="18" height="18" rx="5" />
+                <circle cx="12" cy="12" r="4" />
+                <circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" />
+              </svg>
+            </a>
+            <a href="#contact" class="footer-social-btn" data-scroll-target="#contact"
+              aria-label="Email (configure in Contact)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                <rect x="3" y="5" width="18" height="14" rx="2.5" />
+                <path d="m4 7 8 6 8-6" />
+              </svg>
+            </a>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <p class="footer-copy">&copy; 2026 Sukirat Singh. All rights reserved.</p>
+          <button type="button" class="back-to-top" id="back-to-top" data-scroll-target="#home">
+            <span>Back to top</span>
+            <span aria-hidden="true">&uarr;</span>
+          </button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+
+</html>

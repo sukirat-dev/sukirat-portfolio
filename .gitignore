@@ -1,0 +1,6 @@
+node_modules/
+.env
+.vercel
+video_frames_1080p_hq-v2.zip
+.DS_Store
+Thumbs.db
