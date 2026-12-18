@@ -8,7 +8,6 @@
   const canvas = document.getElementById("frame-canvas");
   const ctx = canvas.getContext("2d", { alpha: false });
   const beatEls = Array.from(document.querySelectorAll(".hero-beat"));
-  const dotEls = Array.from(document.querySelectorAll(".progress-dot"));
   const scrollHintEl = document.getElementById("scroll-hint");
 
   const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -30,7 +29,6 @@
   let currentFrame = 0;
   let lastDrawnIndex = -1;
   let lastTextProgress = -1;
-  let activeDotIndex = -1;
   let lastTimestamp = performance.now();
   let rafId = 0;
 
@@ -93,8 +91,6 @@
     lastTextProgress = progress;
 
     const reduceMotion = reducedMotionQuery.matches;
-    let bestIndex = 0;
-    let bestOpacity = -1;
 
     for (let i = 0; i < beatEls.length; i++) {
       const el = beatEls[i];
@@ -117,22 +113,10 @@
         }
       }
 
-      if (opacity > bestOpacity) {
-        bestOpacity = opacity;
-        bestIndex = i;
-      }
-
       el.style.opacity = opacity.toFixed(4);
       el.style.visibility = opacity > 0.005 ? "visible" : "hidden";
       if (!reduceMotion) {
         el.style.transform = `translate3d(0, ${translateY.toFixed(2)}px, 0)`;
-      }
-    }
-
-    if (bestIndex !== activeDotIndex) {
-      activeDotIndex = bestIndex;
-      for (let i = 0; i < dotEls.length; i++) {
-        dotEls[i].classList.toggle("is-active", i === bestIndex);
       }
     }
 

@@ -501,37 +501,6 @@ html[data-theme="light"] .theme-icon--moon {
   }
 }
 
-/* Bottom ArtVista-inspired 4-step indicator */
-.progress-dots {
-  position: absolute;
-  left: 50%;
-  bottom: 1.85rem;
-  transform: translateX(-50%);
-  z-index: 15;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0.52rem 0.95rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(14, 14, 18, 0.56);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
-
-.progress-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: rgba(247, 243, 236, 0.32);
-  transition: width 0.38s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.35s ease;
-}
-
-.progress-dot.is-active {
-  width: 28px;
-  background: var(--accent-gold);
-}
-
 @media (max-width: 960px) {
 
   .nav-right {
@@ -581,12 +550,6 @@ html[data-theme="light"] .theme-icon--moon {
 
   .hero-cta-row {
     margin-top: 1.15rem;
-  }
-
-  .progress-dots {
-    left: auto;
-    right: var(--gutter);
-    transform: none;
   }
 }
 
@@ -1602,6 +1565,13 @@ html[data-theme="light"] .theme-icon--moon {
   border-radius: 14px;
   border: 1px solid var(--border-subtle);
   background: var(--surface-card);
+  text-decoration: none;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, background-color 0.28s ease;
+}
+
+.social-item:hover {
+  transform: translateY(-2px);
+  border-color: rgba(226, 188, 137, 0.42);
 }
 
 .social-icon {
@@ -1627,10 +1597,15 @@ html[data-theme="light"] .theme-icon--moon {
   color: var(--text-primary);
 }
 
-.social-placeholder {
+.social-handle {
   display: block;
   font-size: 0.76rem;
   color: var(--text-subtle);
+  transition: color 0.25s ease;
+}
+
+.social-item:hover .social-handle {
+  color: var(--accent-gold);
 }
 
 .contact-form {
