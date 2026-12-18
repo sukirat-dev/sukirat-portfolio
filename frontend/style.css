@@ -1458,12 +1458,14 @@ html[data-theme="light"] .theme-icon--moon {
 .projects-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
   gap: 1.65rem;
 }
 
 .project-card {
   display: flex;
   flex-direction: column;
+  height: 100%;
   border-radius: 22px;
   border: 1px solid var(--border-subtle);
   background: linear-gradient(165deg, rgba(18, 18, 24, 0.78), rgba(9, 9, 12, 0.92));
@@ -1586,9 +1588,10 @@ html[data-theme="light"] .theme-icon--moon {
 
 .project-title {
   font-family: var(--font-display);
-  font-size: 1.7rem;
+  font-size: clamp(1.45rem, 2vw, 1.65rem);
   font-weight: 600;
-  line-height: 1.1;
+  line-height: 1.15;
+  min-height: 2.3em;
   color: var(--text-primary);
   margin-bottom: 0.75rem;
 }
@@ -1597,15 +1600,18 @@ html[data-theme="light"] .theme-icon--moon {
   font-size: 0.9rem;
   line-height: 1.65;
   color: var(--text-muted);
-  margin-bottom: 1.25rem;
+  margin-bottom: 1.35rem;
 }
 
 .project-tags {
   display: flex;
   flex-wrap: wrap;
+  align-content: flex-start;
   gap: 0.45rem;
   list-style: none;
-  margin-bottom: 1.5rem;
+  margin-top: auto;
+  min-height: 3.9rem;
+  margin-bottom: 1.25rem;
 }
 
 .project-tags li {
@@ -1620,8 +1626,8 @@ html[data-theme="light"] .theme-icon--moon {
 .project-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.75rem;
-  margin-top: auto;
 }
 
 .placeholder-notice {
@@ -2118,6 +2124,11 @@ html[data-theme="light"] .theme-icon--moon {
   .mantra-orbit-svg {
     left: -6%;
     width: 115%;
+  }
+
+  .project-title,
+  .project-tags {
+    min-height: 0;
   }
 }
 

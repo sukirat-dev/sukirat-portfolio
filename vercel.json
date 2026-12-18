@@ -26,6 +26,10 @@
       "use": "@vercel/static"
     },
     {
+      "src": "frontend/lifedrop.png",
+      "use": "@vercel/static"
+    },
+    {
       "src": "frontend/frames/**",
       "use": "@vercel/static"
     }
@@ -49,6 +53,10 @@
     {
       "src": "/SODHI.png",
       "dest": "/frontend/SODHI.png"
+    },
+    {
+      "src": "/lifedrop.png",
+      "dest": "/frontend/lifedrop.png"
     },
     {
       "src": "/style.css",
