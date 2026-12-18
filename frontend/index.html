@@ -9,11 +9,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap"
     rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
   <script>
     (function () {
+      document.documentElement.classList.add("is-preloading");
       try {
         var saved = localStorage.getItem("portfolio-theme");
         document.documentElement.setAttribute("data-theme", saved === "light" ? "light" : "dark");
@@ -24,7 +25,37 @@
   </script>
 </head>
 
-<body>
+<body class="is-preloading">
+  <!-- Luxury Cinematic HUD Preloader -->
+  <div class="preloader" id="preloader" role="status" aria-live="polite" aria-label="Loading portfolio">
+    <div class="preloader-grid" aria-hidden="true"></div>
+    <div class="preloader-glow" aria-hidden="true"></div>
+
+    <div class="preloader-hud preloader-hud--tl">SUKIRAT.DEV // 2026</div>
+    <div class="preloader-hud preloader-hud--tr" id="preloader-status-wrap">
+      <span class="hud-dot" aria-hidden="true"></span>
+      <span id="preloader-status-badge">STATUS: LOADING...</span>
+    </div>
+    <div class="preloader-hud preloader-hud--bl">CREATIVE FRONTEND &amp; FULLSTACK DEVELOPER</div>
+    <div class="preloader-hud preloader-hud--br">
+      <span>SCROLL REVEAL PENDING</span>
+      <span>PORTFOLIO v2.0</span>
+    </div>
+
+    <div class="preloader-center">
+      <p class="preloader-title">SUKIRAT SINGH</p>
+      <p class="preloader-subtitle">CREATIVE DEVELOPER &bull; PORTFOLIO</p>
+      <div class="preloader-counter" id="preloader-counter">0%</div>
+      <div class="preloader-bar-track" aria-hidden="true">
+        <div class="preloader-bar-fill" id="preloader-bar-fill"></div>
+      </div>
+      <div class="preloader-telemetry">
+        <p class="preloader-init">[ INITIALIZING PORTFOLIO EXPERIENCE ]</p>
+        <p class="preloader-sub" id="preloader-sub">LOADING ASSETS &bull; ESTABLISHING SECURE CONNECTION &bull; 0%</p>
+      </div>
+    </div>
+  </div>
+
   <header class="navbar" id="navbar" aria-label="Primary navigation">
     <a href="#home" class="brand" data-scroll-target="#home">
       <span class="brand-mark" aria-hidden="true">S</span>

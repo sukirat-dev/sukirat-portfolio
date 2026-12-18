@@ -42,6 +42,250 @@ body {
   transition: background-color 0.35s ease, color 0.35s ease;
 }
 
+html.is-preloading,
+body.is-preloading {
+  overflow: hidden !important;
+  height: 100%;
+}
+
+/* =========================================================
+   LUXURY CINEMATIC HUD PRELOADER
+   ========================================================= */
+.preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: grid;
+  place-items: center;
+  background-color: var(--bg);
+  color: var(--text-primary);
+  overflow: hidden;
+  transform: translateY(0);
+  transition: transform 0.9s cubic-bezier(0.77, 0, 0.175, 1);
+  will-change: transform;
+}
+
+.preloader.is-leaving {
+  transform: translateY(-100%);
+}
+
+.preloader-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.preloader-glow {
+  position: absolute;
+  width: min(76vw, 680px);
+  height: min(76vw, 680px);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(214, 193, 153, 0.065) 0%,
+    rgba(214, 193, 153, 0.02) 44%,
+    transparent 70%
+  );
+  filter: blur(32px);
+  pointer-events: none;
+}
+
+.preloader-hud {
+  position: absolute;
+  z-index: 2;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #8a8a8a;
+  user-select: none;
+}
+
+.preloader-hud--tl {
+  top: clamp(1.1rem, 3vw, 2.25rem);
+  left: clamp(1.1rem, 3.5vw, 2.75rem);
+}
+
+.preloader-hud--tr {
+  top: clamp(1.1rem, 3vw, 2.25rem);
+  right: clamp(1.1rem, 3.5vw, 2.75rem);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  text-align: right;
+}
+
+.hud-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #d6c199;
+  box-shadow: 0 0 8px rgba(214, 193, 153, 0.45);
+  animation: hudPulse 1.4s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+.preloader-hud--tr.is-ready {
+  color: #d6c199;
+}
+
+.preloader-hud--tr.is-ready .hud-dot {
+  background: #f5f0e6;
+  box-shadow: 0 0 10px rgba(245, 240, 230, 0.65);
+  animation: none;
+}
+
+@keyframes hudPulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.preloader-hud--bl {
+  bottom: clamp(1.1rem, 3vw, 2.25rem);
+  left: clamp(1.1rem, 3.5vw, 2.75rem);
+}
+
+.preloader-hud--br {
+  bottom: clamp(1.1rem, 3vw, 2.25rem);
+  right: clamp(1.1rem, 3.5vw, 2.75rem);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.3rem;
+  text-align: right;
+}
+
+.preloader-center {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 0 1.5rem;
+  width: 100%;
+  max-width: 640px;
+}
+
+.preloader-title {
+  font-family: "Cinzel", "Cormorant Garamond", Georgia, serif;
+  font-size: clamp(1.75rem, 4.4vw, 3.3rem);
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  text-indent: 0.28em;
+  line-height: 1.15;
+  background: linear-gradient(135deg, #f5f0e6 0%, #e7dac2 55%, #d6c3a5 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.preloader-subtitle {
+  margin-top: 0.7rem;
+  font-family: var(--font-sans);
+  font-size: clamp(0.66rem, 1.05vw, 0.78rem);
+  font-weight: 500;
+  letter-spacing: 0.36em;
+  text-indent: 0.36em;
+  text-transform: uppercase;
+  color: #9a9a9a;
+}
+
+.preloader-counter {
+  margin-top: clamp(1.65rem, 3.5vw, 2.5rem);
+  font-family: "Cinzel", "Cormorant Garamond", Georgia, serif;
+  font-size: clamp(3.1rem, 6.2vw, 5rem);
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #d6c199;
+}
+
+.preloader-bar-track {
+  position: relative;
+  width: min(84vw, 440px);
+  height: 5px;
+  margin-top: 1.55rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  overflow: hidden;
+}
+
+.preloader-bar-fill {
+  position: relative;
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(214, 193, 153, 0.42) 0%, #d6c199 68%, #f5f0e6 100%);
+  box-shadow: 0 0 10px rgba(214, 193, 153, 0.35);
+}
+
+.preloader-telemetry {
+  margin-top: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+}
+
+.preloader-init {
+  font-size: clamp(0.66rem, 1vw, 0.76rem);
+  letter-spacing: 0.2em;
+  color: #a0a0a0;
+}
+
+.preloader-sub {
+  font-size: clamp(0.56rem, 0.88vw, 0.68rem);
+  letter-spacing: 0.14em;
+  color: #8a8a8a;
+}
+
+@media (max-width: 640px) {
+  .preloader-hud {
+    font-size: 0.56rem;
+    letter-spacing: 0.1em;
+    line-height: 1.45;
+  }
+
+  .preloader-hud--tl,
+  .preloader-hud--bl {
+    max-width: 52%;
+  }
+
+  .preloader-hud--tr,
+  .preloader-hud--br {
+    max-width: 44%;
+  }
+
+  .preloader-title {
+    letter-spacing: 0.18em;
+    text-indent: 0.18em;
+  }
+
+  .preloader-subtitle {
+    letter-spacing: 0.22em;
+    text-indent: 0.22em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-dot {
+    animation: none;
+  }
+}
+
 /* Floating minimal navigation bar */
 .navbar {
   position: fixed;

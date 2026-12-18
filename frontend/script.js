@@ -631,7 +631,76 @@
     }
   }
 
+  function initPreloader() {
+    const preloader = document.getElementById("preloader");
+    if (!preloader) {
+      document.documentElement.classList.remove("is-preloading");
+      document.body.classList.remove("is-preloading");
+      return;
+    }
+
+    const counterEl = document.getElementById("preloader-counter");
+    const barFillEl = document.getElementById("preloader-bar-fill");
+    const subEl = document.getElementById("preloader-sub");
+    const statusBadgeEl = document.getElementById("preloader-status-badge");
+    const statusWrapEl = document.getElementById("preloader-status-wrap");
+
+    const DURATION_MS = reducedMotionQuery.matches ? 250 : 2000;
+    const HOLD_AT_COMPLETE_MS = 250;
+    const CURTAIN_DURATION_MS = 950;
+    const startTime = performance.now();
+    let finished = false;
+
+    function finishReveal() {
+      if (finished) return;
+      finished = true;
+      document.documentElement.classList.remove("is-preloading");
+      document.body.classList.remove("is-preloading");
+      preloader.style.display = "none";
+      preloader.style.pointerEvents = "none";
+    }
+
+    function updateProgress(now) {
+      const elapsed = now - startTime;
+      const raw = Math.max(0, Math.min(1, elapsed / DURATION_MS));
+      const eased = raw < 1 ? 1 - Math.pow(1 - raw, 2.2) : 1;
+      const pct = Math.round(eased * 100);
+
+      if (counterEl) counterEl.textContent = `${pct}%`;
+      if (barFillEl) barFillEl.style.width = `${(eased * 100).toFixed(2)}%`;
+      if (subEl) {
+        subEl.textContent = `LOADING ASSETS • ESTABLISHING SECURE CONNECTION • ${pct}%`;
+      }
+
+      if (raw < 1) {
+        requestAnimationFrame(updateProgress);
+        return;
+      }
+
+      if (statusBadgeEl) statusBadgeEl.textContent = "STATUS: READY";
+      if (statusWrapEl) statusWrapEl.classList.add("is-ready");
+
+      setTimeout(() => {
+        preloader.classList.add("is-leaving");
+        preloader.addEventListener(
+          "transitionend",
+          (event) => {
+            if (event.target === preloader && event.propertyName === "transform") {
+              finishReveal();
+            }
+          },
+          { once: true }
+        );
+        // Safety fallback in case transitionend doesn't fire (e.g. reduced motion)
+        setTimeout(finishReveal, CURTAIN_DURATION_MS);
+      }, HOLD_AT_COMPLETE_MS);
+    }
+
+    requestAnimationFrame(updateProgress);
+  }
+
   function init() {
+    initPreloader();
     resizeCanvas();
     updateTargetFromScroll();
     currentFrame = targetFrame;
