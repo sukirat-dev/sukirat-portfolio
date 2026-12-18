@@ -18,6 +18,14 @@
       "use": "@vercel/static"
     },
     {
+      "src": "frontend/RUDRA.png",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "frontend/SODHI.png",
+      "use": "@vercel/static"
+    },
+    {
       "src": "frontend/frames/**",
       "use": "@vercel/static"
     }
@@ -33,6 +41,14 @@
       "headers": {
         "Cache-Control": "public, max-age=31536000, immutable"
       }
+    },
+    {
+      "src": "/RUDRA.png",
+      "dest": "/frontend/RUDRA.png"
+    },
+    {
+      "src": "/SODHI.png",
+      "dest": "/frontend/SODHI.png"
     },
     {
       "src": "/style.css",
