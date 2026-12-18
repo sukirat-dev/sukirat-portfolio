@@ -1,7 +1,7 @@
-require("dotenv").config();
-
 const crypto = require("crypto");
 const path = require("path");
+require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
+
 const express = require("express");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
@@ -205,12 +205,10 @@ app.post("/api/contact", contactLimiter, async (req, res) => {
   }
 });
 
-// Serve only safe public portfolio assets
-app.use("/frames", express.static(path.join(__dirname, "frames")));
-app.get("/", (_req, res) => res.sendFile(path.join(__dirname, "index.html")));
-app.get("/index.html", (_req, res) => res.sendFile(path.join(__dirname, "index.html")));
-app.get("/style.css", (_req, res) => res.sendFile(path.join(__dirname, "style.css")));
-app.get("/script.js", (_req, res) => res.sendFile(path.join(__dirname, "script.js")));
+// Serve public frontend assets from ../frontend
+const frontendDir = path.resolve(__dirname, "../frontend");
+app.use(express.static(frontendDir));
+app.get("/", (_req, res) => res.sendFile(path.join(frontendDir, "index.html")));
 
 async function startServer() {
   const connected = await ensureDatabaseConnected();

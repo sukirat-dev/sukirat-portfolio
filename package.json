@@ -2,10 +2,10 @@
   "name": "sukirat-portfolio",
   "version": "1.0.0",
   "description": "Personal portfolio with scroll-controlled hero and Telegram + MongoDB contact backend",
-  "main": "server.js",
+  "main": "backend/server.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js"
+    "start": "node backend/server.js",
+    "dev": "node --watch backend/server.js"
   },
   "dependencies": {
     "dotenv": "^16.4.7",
