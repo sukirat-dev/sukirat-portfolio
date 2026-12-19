@@ -205,8 +205,10 @@ app.post("/api/contact", contactLimiter, async (req, res) => {
   }
 });
 
-// Serve public frontend assets from ../frontend
+// Serve public assets from ../public and ../frontend
+const publicDir = path.resolve(__dirname, "../public");
 const frontendDir = path.resolve(__dirname, "../frontend");
+app.use(express.static(publicDir));
 app.use(express.static(frontendDir));
 app.get("/", (_req, res) => res.sendFile(path.join(frontendDir, "index.html")));
 

@@ -413,15 +413,6 @@
   }
 
   function initInteractiveCards() {
-    const cvBtn = document.getElementById("cv-btn");
-    const cvStatus = document.getElementById("cv-status");
-    if (cvBtn && cvStatus) {
-      cvBtn.addEventListener("click", () => {
-        cvStatus.classList.add("is-highlighted");
-        cvStatus.textContent = "CV file not attached yet — place your PDF in the workspace and link it to enable downloads.";
-      });
-    }
-
     const projectToast = document.getElementById("project-toast");
     document.querySelectorAll("[data-placeholder-action]").forEach((btn) => {
       btn.addEventListener("click", () => {
