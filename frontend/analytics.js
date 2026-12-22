@@ -1801,6 +1801,25 @@
 
   let activeReplyLead = null;
 
+  function syncReplyExternalLinks() {
+    const gmailLink = document.getElementById("reply-gmail-link");
+    const mailtoLink = document.getElementById("reply-mailto-link");
+    const subjEl = document.getElementById("reply-subject");
+    const bodyEl = document.getElementById("reply-body");
+    if (!gmailLink || !mailtoLink || !activeReplyLead) return;
+
+    const to = (activeReplyLead.email || "").trim();
+    const subject = (subjEl?.value || "").trim();
+    const body = (bodyEl?.value || "").trim();
+
+    gmailLink.href = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
+      to
+    )}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    mailtoLink.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(
+      subject
+    )}&body=${encodeURIComponent(body)}`;
+  }
+
   function openReplyModal(lead) {
     activeReplyLead = lead;
     const modal = document.getElementById("reply-modal");
@@ -1808,18 +1827,27 @@
     const subjEl = document.getElementById("reply-subject");
     const bodyEl = document.getElementById("reply-body");
     const errEl = document.getElementById("reply-modal-error");
+    const hintEl = document.getElementById("reply-modal-hint");
     const disabledNote = document.getElementById("reply-modal-disabled-note");
     const submitBtn = document.getElementById("reply-modal-submit");
+    const gmailLink = document.getElementById("reply-gmail-link");
+    const mailtoLink = document.getElementById("reply-mailto-link");
     if (!modal) return;
 
     recEl.textContent = `To: ${lead.name} <${lead.email}>`;
     subjEl.value = `Re: ${lead.subject || "Your Portfolio Enquiry"}`;
     bodyEl.value = "";
     errEl.textContent = "";
+    if (hintEl) hintEl.textContent = "";
 
     const repliesEnabled = Boolean(cachedLeadsData?.emailRepliesEnabled);
     disabledNote?.classList.toggle("is-hidden", repliesEnabled);
+    submitBtn?.classList.toggle("is-hidden", !repliesEnabled);
     if (submitBtn) submitBtn.disabled = !repliesEnabled;
+
+    gmailLink?.classList.toggle("is-hidden", repliesEnabled);
+    mailtoLink?.classList.toggle("is-hidden", repliesEnabled);
+    syncReplyExternalLinks();
 
     modal.classList.remove("is-hidden");
     bodyEl.focus();
@@ -1877,11 +1905,14 @@
       meta.className = "lead-card-meta";
       const mEmail = document.createElement("span");
       mEmail.textContent = lead.email;
+      const mPhone = document.createElement("span");
+      mPhone.className = lead.phone ? "lead-phone-pill" : "";
+      mPhone.textContent = lead.phone ? `+${lead.phone}` : "No phone saved";
       const mDate = document.createElement("span");
       mDate.textContent = formatRelativeTime(lead.createdAt);
       const mSource = document.createElement("span");
       mSource.textContent = `Source: ${lead.source || "Direct"}`;
-      meta.append(mEmail, mDate, mSource);
+      meta.append(mEmail, mPhone, mDate, mSource);
       info.append(sender, meta);
 
       const statusSel = document.createElement("select");
@@ -1925,6 +1956,28 @@
       const crmRow = document.createElement("div");
       crmRow.className = "lead-card-crm";
 
+      const crmFieldsCol = document.createElement("div");
+      crmFieldsCol.className = "lead-crm-fields";
+
+      const phoneWrap = document.createElement("div");
+      phoneWrap.className = "lead-phone-wrap";
+      const phoneInput = document.createElement("input");
+      phoneInput.type = "tel";
+      phoneInput.className = "lead-phone-input";
+      phoneInput.placeholder = "Add / edit WhatsApp phone (+91 98765 43210)...";
+      phoneInput.value = lead.phone ? `+${lead.phone}` : "";
+      phoneInput.maxLength = 20;
+      phoneInput.setAttribute("aria-label", `Phone number for ${lead.name}`);
+      const savePhoneBtn = document.createElement("button");
+      savePhoneBtn.type = "button";
+      savePhoneBtn.className = "subtle-btn";
+      savePhoneBtn.textContent = lead.phone ? "Save Phone" : "Add Phone";
+      const phoneErrEl = document.createElement("span");
+      phoneErrEl.className = "lead-inline-error";
+      phoneErrEl.setAttribute("role", "alert");
+
+      phoneWrap.append(phoneInput, savePhoneBtn);
+
       const notesWrap = document.createElement("div");
       notesWrap.className = "lead-notes-wrap";
       const notesInput = document.createElement("textarea");
@@ -1952,6 +2005,7 @@
         }
       });
       notesWrap.append(notesInput, saveNoteBtn);
+      crmFieldsCol.append(phoneWrap, phoneErrEl, notesWrap);
 
       const actions = document.createElement("div");
       actions.className = "lead-actions";
@@ -1960,10 +2014,50 @@
       waLink.className = "subtle-btn";
       waLink.style.textDecoration = "none";
       const waMsg = `Hi ${lead.name}, following up on your portfolio enquiry regarding "${lead.subject}".`;
-      waLink.href = `https://wa.me/917814947110?text=${encodeURIComponent(waMsg)}`;
-      waLink.target = "_blank";
-      waLink.rel = "noopener noreferrer";
-      waLink.textContent = "WhatsApp";
+
+      function syncLeadWaButton(normalizedPhone) {
+        if (normalizedPhone) {
+          waLink.href = `https://wa.me/${encodeURIComponent(normalizedPhone)}?text=${encodeURIComponent(waMsg)}`;
+          waLink.textContent = "WhatsApp";
+          waLink.title = `Open WhatsApp chat with +${normalizedPhone}`;
+        } else {
+          waLink.href = `https://wa.me/?text=${encodeURIComponent(waMsg)}`;
+          waLink.textContent = "Pick Contact on WhatsApp";
+          waLink.title = "No phone saved yet — add number or pick contact in WhatsApp";
+        }
+        waLink.target = "_blank";
+        waLink.rel = "noopener noreferrer";
+      }
+
+      syncLeadWaButton(lead.phone);
+
+      savePhoneBtn.addEventListener("click", async () => {
+        phoneErrEl.textContent = "";
+        savePhoneBtn.disabled = true;
+        savePhoneBtn.textContent = "Saving...";
+        try {
+          const updated = await apiFetch(`/api/admin/leads/${encodeURIComponent(lead.id)}`, {
+            method: "PATCH",
+            body: JSON.stringify({ phone: phoneInput.value }),
+          });
+          lead.phone = updated.phone || "";
+          phoneInput.value = lead.phone ? `+${lead.phone}` : "";
+          mPhone.className = lead.phone ? "lead-phone-pill" : "";
+          mPhone.textContent = lead.phone ? `+${lead.phone}` : "No phone saved";
+          syncLeadWaButton(lead.phone);
+          savePhoneBtn.textContent = "Saved";
+          setTimeout(() => {
+            if (savePhoneBtn.isConnected) {
+              savePhoneBtn.textContent = lead.phone ? "Save Phone" : "Add Phone";
+            }
+          }, 1500);
+        } catch (err) {
+          phoneErrEl.textContent = err.message || "Invalid phone number.";
+          savePhoneBtn.textContent = lead.phone ? "Save Phone" : "Add Phone";
+        } finally {
+          savePhoneBtn.disabled = false;
+        }
+      });
 
       const replyBtn = document.createElement("button");
       replyBtn.type = "button";
@@ -1993,7 +2087,7 @@
       });
 
       actions.append(waLink, replyBtn, delBtn);
-      crmRow.append(notesWrap, actions);
+      crmRow.append(crmFieldsCol, actions);
       card.append(top, subj, msgBody, crmRow);
       listEl.appendChild(card);
     }
@@ -2239,10 +2333,11 @@
       if (activeTab === "leads" && cachedLeadsData?.leads) {
         downloadCsvFile(
           `portfolio-leads-${new Date().toISOString().slice(0, 10)}.csv`,
-          ["Name", "Email", "Subject", "Message", "Status", "Notes", "Source", "Submitted"],
+          ["Name", "Email", "Phone", "Subject", "Message", "Status", "Notes", "Source", "Submitted"],
           cachedLeadsData.leads.map((l) => [
             l.name,
             l.email,
+            l.phone ? `+${l.phone}` : "",
             l.subject,
             l.message,
             l.status,
@@ -2477,9 +2572,59 @@
     // Reply modal wiring
     document.getElementById("reply-modal-close")?.addEventListener("click", closeReplyModal);
     document.getElementById("reply-modal-cancel")?.addEventListener("click", closeReplyModal);
+    document.getElementById("reply-subject")?.addEventListener("input", syncReplyExternalLinks);
+    document.getElementById("reply-body")?.addEventListener("input", syncReplyExternalLinks);
+
+    function handleExternalReplyClick(event, channelName) {
+      if (!activeReplyLead) {
+        event.preventDefault();
+        return;
+      }
+      const errEl = document.getElementById("reply-modal-error");
+      const hintEl = document.getElementById("reply-modal-hint");
+      const subjEl = document.getElementById("reply-subject");
+      const bodyEl = document.getElementById("reply-body");
+
+      const to = (activeReplyLead.email || "").trim();
+      const subject = (subjEl?.value || "").trim();
+      const body = (bodyEl?.value || "").trim();
+
+      if (!to || !subject || !body) {
+        event.preventDefault();
+        if (errEl) {
+          errEl.textContent = !subject
+            ? "Please enter a subject before opening your email client."
+            : !body
+              ? "Please enter a message before opening your email client."
+              : "Missing recipient email address.";
+        }
+        (!subject ? subjEl : bodyEl)?.focus();
+        return;
+      }
+
+      if (errEl) errEl.textContent = "";
+      syncReplyExternalLinks();
+      if (hintEl) {
+        hintEl.textContent = `${channelName} opened — switch lead status to Replied after sending.`;
+      }
+    }
+
+    document.getElementById("reply-gmail-link")?.addEventListener("click", (e) =>
+      handleExternalReplyClick(e, "Gmail compose")
+    );
+    document.getElementById("reply-mailto-link")?.addEventListener("click", (e) =>
+      handleExternalReplyClick(e, "Mail App")
+    );
+
     document.getElementById("reply-modal-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!activeReplyLead) return;
+
+      if (!cachedLeadsData?.emailRepliesEnabled) {
+        document.getElementById("reply-gmail-link")?.click();
+        return;
+      }
+
       const errEl = document.getElementById("reply-modal-error");
       const btn = document.getElementById("reply-modal-submit");
       errEl.textContent = "";

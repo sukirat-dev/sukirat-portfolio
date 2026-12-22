@@ -1068,7 +1068,7 @@
         <button type="button" class="sidebar-close is-inline" id="reply-modal-close" aria-label="Close">&times;</button>
       </div>
       <p class="setup-note is-hidden" id="reply-modal-disabled-note">
-        Outgoing lead replies are disabled. Verify your custom sender domain in Resend and set <code>LEAD_EMAIL_REPLIES_ENABLED=true</code>.
+        Direct in-app sending is paused until a custom Resend domain is verified &mdash; click <strong>Open in Gmail</strong> to send instantly from your inbox.
       </p>
       <form id="reply-modal-form" class="login-form">
         <div class="login-field">
@@ -1080,8 +1080,12 @@
           <textarea id="reply-body" rows="5" class="glass-textarea" placeholder="Write your response..." required></textarea>
         </div>
         <p class="login-error" id="reply-modal-error" role="alert"></p>
+        <p class="otp-status reply-modal-hint" id="reply-modal-hint" role="status" aria-live="polite"></p>
         <div class="reply-modal-actions">
           <button type="button" class="subtle-btn" id="reply-modal-cancel">Cancel</button>
+          <a id="reply-mailto-link" class="subtle-btn reply-mailto-link is-hidden" href="#">Mail App</a>
+          <a id="reply-gmail-link" class="gold-btn reply-send-btn reply-gmail-link is-hidden" href="#"
+            target="_blank" rel="noopener noreferrer">Open in Gmail</a>
           <button type="submit" class="gold-btn reply-send-btn" id="reply-modal-submit">Send Reply</button>
         </div>
       </form>

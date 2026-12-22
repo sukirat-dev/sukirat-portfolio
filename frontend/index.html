@@ -989,11 +989,20 @@
               </div>
             </div>
 
-            <div class="form-field">
-              <label for="contact-subject">Subject</label>
-              <input id="contact-subject" name="subject" type="text" placeholder="Project inquiry or collaboration"
-                required />
-              <span class="field-error" id="error-subject"></span>
+            <div class="form-row">
+              <div class="form-field">
+                <label for="contact-phone">Phone / WhatsApp Number (Optional)</label>
+                <input id="contact-phone" name="phone" type="tel" placeholder="+91 98765 43210"
+                  autocomplete="tel" maxlength="20" />
+                <span class="field-error" id="error-phone"></span>
+              </div>
+
+              <div class="form-field">
+                <label for="contact-subject">Subject</label>
+                <input id="contact-subject" name="subject" type="text" placeholder="Project inquiry or collaboration"
+                  required />
+                <span class="field-error" id="error-subject"></span>
+              </div>
             </div>
 
             <div class="form-field">

@@ -467,6 +467,19 @@
           /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.trim()) ? "" : "Please enter a valid email address.",
       },
       {
+        key: "phone",
+        input: document.getElementById("contact-phone"),
+        error: document.getElementById("error-phone"),
+        validate: (val) => {
+          const trimmed = val.trim();
+          if (!trimmed) return "";
+          const digits = trimmed.replace(/\D/g, "").replace(/^0+/, "");
+          return digits.length >= 10 && digits.length <= 15
+            ? ""
+            : "Please enter a valid 10 to 15 digit phone / WhatsApp number.";
+        },
+      },
+      {
         key: "subject",
         input: document.getElementById("contact-subject"),
         error: document.getElementById("error-subject"),
@@ -531,11 +544,13 @@
       setStatus("Sending your enquiry...", "is-info");
 
       try {
+        const phoneInput = document.getElementById("contact-phone");
         const payload = {
           name: fields[0].input.value.trim(),
           email: fields[1].input.value.trim(),
-          subject: fields[2].input.value.trim(),
-          message: fields[3].input.value.trim(),
+          phone: phoneInput ? phoneInput.value.trim() : "",
+          subject: fields[3].input.value.trim(),
+          message: fields[4].input.value.trim(),
           website: honeypotInput ? honeypotInput.value : "",
           source: window.__portfolioAttribution?.getSourceLabel?.() || "",
         };

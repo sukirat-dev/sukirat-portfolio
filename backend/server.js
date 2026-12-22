@@ -11,6 +11,7 @@ const mongoose = require("mongoose");
 const Contact = require("./models/Contact");
 const StudioSettings = require("./models/StudioSettings");
 const { ensureDatabaseConnected } = require("./utils/db");
+const { normalizeLeadPhone } = require("./utils/phone");
 const { getTelegramConfigStatus, sendContactTelegramNotification } = require("./services/telegram");
 const { sendAutoThankYouEmail } = require("./services/resendOtp");
 const { buildAndSendWeeklyDigest } = require("./services/digest");
@@ -52,6 +53,7 @@ const contactLimiter = rateLimit({
 function validateContactPayload(body) {
   const name = typeof body?.name === "string" ? body.name.trim() : "";
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+  const phoneCheck = normalizeLeadPhone(body?.phone);
   const subject = typeof body?.subject === "string" ? body.subject.trim() : "";
   const message = typeof body?.message === "string" ? body.message.trim() : "";
   const honeypot = typeof body?.website === "string" ? body.website.trim() : "";
@@ -71,6 +73,9 @@ function validateContactPayload(body) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 160) {
     errors.email = "Please enter a valid email address.";
   }
+  if (!phoneCheck.valid) {
+    errors.phone = phoneCheck.error;
+  }
   if (subject.length < 3 || subject.length > 160) {
     errors.subject = "Please enter a subject (3 to 160 characters).";
   }
@@ -83,7 +88,7 @@ function validateContactPayload(body) {
   }
 
   return {
-    data: { name, email, subject, message, source },
+    data: { name, email, phone: phoneCheck.normalized, subject, message, source },
   };
 }
 
@@ -134,7 +139,7 @@ app.post("/api/contact", contactLimiter, async (req, res) => {
     });
   }
 
-  const { name, email, subject, message, source } = validation.data;
+  const { name, email, phone, subject, message, source } = validation.data;
   const submissionHash = createSubmissionHash({ email, subject, message });
 
   try {
@@ -160,6 +165,7 @@ app.post("/api/contact", contactLimiter, async (req, res) => {
     const contactDoc = await Contact.create({
       name,
       email,
+      phone,
       subject,
       message,
       source,
@@ -174,7 +180,7 @@ app.post("/api/contact", contactLimiter, async (req, res) => {
     // 2. Trigger Telegram Bot notification (respecting persistent alert toggle)
     let notifyResult = { ok: true, status: "skipped", requestId: null, error: null };
     if (telegramEnabled) {
-      notifyResult = await sendContactTelegramNotification({ name, email, subject, message });
+      notifyResult = await sendContactTelegramNotification({ name, email, phone, subject, message });
       contactDoc.smsNotification = {
         status: notifyResult.status,
         provider: "telegram",

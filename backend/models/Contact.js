@@ -16,6 +16,12 @@ const contactSchema = new mongoose.Schema(
       lowercase: true,
       maxlength: 160,
     },
+    phone: {
+      type: String,
+      default: "",
+      trim: true,
+      maxlength: 20,
+    },
     subject: {
       type: String,
       required: true,

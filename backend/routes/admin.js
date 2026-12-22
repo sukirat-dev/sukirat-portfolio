@@ -17,6 +17,7 @@ const StudioSettings = require("../models/StudioSettings");
 const { ensureDatabaseConnected } = require("../utils/db");
 const { getClientIp, hashDailyIp } = require("../utils/ipHash");
 const { parseUserAgent } = require("../utils/userAgent");
+const { normalizeLeadPhone } = require("../utils/phone");
 const { getResendConfig, sendAdminOtpEmail, sendLeadReplyEmail } = require("../services/resendOtp");
 const { recordAuditLog } = require("../services/auditLog");
 const { checkAllowlistedUptime, getCachedUptimeSummary } = require("../services/uptime");
@@ -1413,7 +1414,7 @@ router.get("/leads", requireAdminAuth, async (req, res) => {
   const baseFilter = {};
   if (q) {
     const rx = new RegExp(escapeRegex(q), "i");
-    baseFilter.$or = [{ name: rx }, { email: rx }, { subject: rx }, { message: rx }, { notes: rx }];
+    baseFilter.$or = [{ name: rx }, { email: rx }, { phone: rx }, { subject: rx }, { message: rx }, { notes: rx }];
   }
 
   const queryFilter = { ...baseFilter };
@@ -1438,7 +1439,7 @@ router.get("/leads", requireAdminAuth, async (req, res) => {
       Contact.find(queryFilter)
         .sort({ createdAt: -1 })
         .limit(100)
-        .select("name email subject message read status notes source repliedAt smsNotification createdAt")
+        .select("name email phone subject message read status notes source repliedAt smsNotification createdAt")
         .lean(),
       Contact.find({}).select("status read").lean(),
     ]);
@@ -1457,6 +1458,7 @@ router.get("/leads", requireAdminAuth, async (req, res) => {
         id: String(item._id),
         name: item.name,
         email: item.email,
+        phone: item.phone || "",
         subject: item.subject,
         message: item.message,
         read: Boolean(item.read),
@@ -1503,6 +1505,13 @@ router.patch("/leads/:id", requireAdminAuth, requireSameOriginCsrf, async (req, 
   if (typeof req.body?.notes === "string") {
     updateFields.notes = req.body.notes.trim().slice(0, 2000);
   }
+  if (typeof req.body?.phone === "string") {
+    const phoneCheck = normalizeLeadPhone(req.body.phone);
+    if (!phoneCheck.valid) {
+      return res.status(400).json({ ok: false, error: phoneCheck.error });
+    }
+    updateFields.phone = phoneCheck.normalized;
+  }
 
   if (Object.keys(updateFields).length === 0) {
     return res.status(400).json({ ok: false, error: "Nothing to update." });
@@ -1510,7 +1519,7 @@ router.patch("/leads/:id", requireAdminAuth, requireSameOriginCsrf, async (req, 
 
   try {
     const updated = await Contact.findByIdAndUpdate(id, { $set: updateFields }, { new: true })
-      .select("_id read status notes repliedAt")
+      .select("_id read status notes phone repliedAt")
       .lean();
     if (!updated) {
       return res.status(404).json({ ok: false, error: "Lead not found." });
@@ -1521,6 +1530,7 @@ router.patch("/leads/:id", requireAdminAuth, requireSameOriginCsrf, async (req, 
       read: updated.read,
       status: updated.status || (updated.read ? "replied" : "new"),
       notes: updated.notes || "",
+      phone: updated.phone || "",
       repliedAt: updated.repliedAt || null,
     });
   } catch (err) {

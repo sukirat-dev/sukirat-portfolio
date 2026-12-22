@@ -26,7 +26,7 @@ function getTelegramConfigStatus() {
  * Sends a portfolio enquiry notification via the official Telegram Bot API.
  * Never throws; always returns a structured { ok, status, requestId, error } result.
  */
-async function sendContactTelegramNotification({ name, email, subject, message }) {
+async function sendContactTelegramNotification({ name, email, phone, subject, message }) {
   const cfg = getTelegramConfigStatus();
   if (!cfg.configured) {
     return {
@@ -37,14 +37,17 @@ async function sendContactTelegramNotification({ name, email, subject, message }
     };
   }
 
-  const text = [
+  const lines = [
     "New Portfolio Enquiry",
     "",
     `Name: ${name}`,
     `Email: ${email}`,
-    `Subject: ${subject}`,
-    `Message: ${message}`,
-  ].join("\n");
+  ];
+  if (phone) {
+    lines.push(`Phone / WhatsApp: +${phone}`);
+  }
+  lines.push(`Subject: ${subject}`, `Message: ${message}`);
+  const text = lines.join("\n");
 
   const endpoint = `https://api.telegram.org/bot${cfg.botToken}/sendMessage`;
 

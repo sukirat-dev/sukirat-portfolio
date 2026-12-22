@@ -2108,6 +2108,48 @@ body {
   align-items: flex-start;
 }
 
+.lead-crm-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.lead-phone-wrap {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.lead-phone-input {
+  flex: 1;
+  padding: 0.44rem 0.75rem;
+  border-radius: 9px;
+  border: 1px solid rgba(212, 184, 134, 0.16);
+  background: rgba(8, 8, 8, 0.58);
+  color: var(--text-ivory);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  outline: none;
+}
+
+.lead-phone-input:focus {
+  border-color: var(--gold-bright);
+}
+
+.lead-phone-pill {
+  color: var(--gold-bright);
+  font-weight: 500;
+}
+
+.lead-inline-error {
+  font-size: 0.74rem;
+  color: #dc7a75;
+}
+
+.lead-inline-error:empty {
+  display: none;
+}
+
 .lead-notes-input {
   flex: 1;
   min-height: 40px;
@@ -2304,8 +2346,23 @@ body {
 .reply-modal-actions {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 0.65rem;
   margin-top: 0.75rem;
+}
+
+.reply-modal-hint {
+  text-align: right;
+  margin: 0 0 0.25rem;
+}
+
+.reply-mailto-link,
+.reply-gmail-link {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .reply-send-btn {
