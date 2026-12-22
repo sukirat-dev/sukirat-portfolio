@@ -9,8 +9,11 @@ const rateLimit = require("express-rate-limit");
 const mongoose = require("mongoose");
 
 const Contact = require("./models/Contact");
+const StudioSettings = require("./models/StudioSettings");
 const { ensureDatabaseConnected } = require("./utils/db");
 const { getTelegramConfigStatus, sendContactTelegramNotification } = require("./services/telegram");
+const { sendAutoThankYouEmail } = require("./services/resendOtp");
+const { buildAndSendWeeklyDigest } = require("./services/digest");
 const { applyAdminSecurityHeaders } = require("./middleware/adminAuth");
 const analyticsRoutes = require("./routes/analytics");
 const adminRoutes = require("./routes/admin");
@@ -52,6 +55,10 @@ function validateContactPayload(body) {
   const subject = typeof body?.subject === "string" ? body.subject.trim() : "";
   const message = typeof body?.message === "string" ? body.message.trim() : "";
   const honeypot = typeof body?.website === "string" ? body.website.trim() : "";
+  const source =
+    typeof body?.source === "string"
+      ? body.source.replace(/[\u0000-\u001F\u007F<>]/g, "").trim().slice(0, 160)
+      : "";
 
   if (honeypot) {
     return { isSpam: true };
@@ -76,7 +83,7 @@ function validateContactPayload(body) {
   }
 
   return {
-    data: { name, email, subject, message },
+    data: { name, email, subject, message, source },
   };
 }
 
@@ -127,7 +134,7 @@ app.post("/api/contact", contactLimiter, async (req, res) => {
     });
   }
 
-  const { name, email, subject, message } = validation.data;
+  const { name, email, subject, message, source } = validation.data;
   const submissionHash = createSubmissionHash({ email, subject, message });
 
   try {
@@ -143,35 +150,50 @@ app.post("/api/contact", contactLimiter, async (req, res) => {
       });
     }
 
-    // 1. Save to MongoDB first so no enquiry is ever lost if Telegram notification fails
+    const settings = await StudioSettings.findOne({ key: "singleton" }).lean();
+    const telegramEnabled = settings ? settings.telegramLeadAlertsEnabled !== false : true;
+    const autoThankYou =
+      Boolean(settings?.autoThankYouEmailEnabled) &&
+      String(process.env.LEAD_EMAIL_REPLIES_ENABLED || "").trim().toLowerCase() === "true";
+
+    // 1. Save to MongoDB first so no enquiry is ever lost if alerts fail
     const contactDoc = await Contact.create({
       name,
       email,
       subject,
       message,
+      source,
+      status: "new",
       submissionHash,
       smsNotification: {
-        status: "pending",
+        status: telegramEnabled ? "pending" : "skipped",
         provider: "telegram",
       },
     });
 
-    // 2. Trigger Telegram Bot notification and record status independently
-    const notifyResult = await sendContactTelegramNotification({ name, email, subject, message });
+    // 2. Trigger Telegram Bot notification (respecting persistent alert toggle)
+    let notifyResult = { ok: true, status: "skipped", requestId: null, error: null };
+    if (telegramEnabled) {
+      notifyResult = await sendContactTelegramNotification({ name, email, subject, message });
+      contactDoc.smsNotification = {
+        status: notifyResult.status,
+        provider: "telegram",
+        requestId: notifyResult.requestId,
+        error: notifyResult.error,
+        attemptedAt: new Date(),
+      };
+      await contactDoc.save();
 
-    contactDoc.smsNotification = {
-      status: notifyResult.status,
-      provider: "telegram",
-      requestId: notifyResult.requestId,
-      error: notifyResult.error,
-      attemptedAt: new Date(),
-    };
-    await contactDoc.save();
+      if (!notifyResult.ok) {
+        console.warn(
+          `[Telegram] Submission ${contactDoc._id} saved, notification ${notifyResult.status}: ${notifyResult.error}`
+        );
+      }
+    }
 
-    if (!notifyResult.ok) {
-      console.warn(
-        `[Telegram] Submission ${contactDoc._id} saved, notification ${notifyResult.status}: ${notifyResult.error}`
-      );
+    // 3. Optional non-blocking Auto Thank-You Email (only when BOTH DB toggle and env gate are true)
+    if (autoThankYou) {
+      sendAutoThankYouEmail({ toEmail: email, visitorName: name, subject }).catch(() => {});
     }
 
     return res.status(201).json({
@@ -186,6 +208,45 @@ app.post("/api/contact", contactLimiter, async (req, res) => {
       ok: false,
       error: "Unable to save your enquiry right now. Please try again later.",
     });
+  }
+});
+
+app.get("/api/cron/weekly-digest", async (req, res) => {
+  applyAdminSecurityHeaders(res);
+  const cronSecret = (process.env.CRON_SECRET || "").trim();
+  if (!cronSecret) {
+    return res.status(500).json({ ok: false, error: "Cron secret not configured." });
+  }
+
+  const authHeader = String(req.headers.authorization || "");
+  const provided = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  if (!provided) {
+    return res.status(401).json({ ok: false, error: "Unauthorized." });
+  }
+
+  const expectedDigest = crypto.createHash("sha256").update(cronSecret).digest();
+  const providedDigest = crypto.createHash("sha256").update(provided).digest();
+  if (!crypto.timingSafeEqual(expectedDigest, providedDigest)) {
+    return res.status(401).json({ ok: false, error: "Unauthorized." });
+  }
+
+  const isDbConnected = await ensureDatabaseConnected();
+  if (!isDbConnected) {
+    return res.status(503).json({ ok: false, error: "Database unavailable." });
+  }
+
+  try {
+    const result = await buildAndSendWeeklyDigest();
+    if (!result.ok) {
+      return res.status(result.notConfigured ? 500 : 502).json({
+        ok: false,
+        error: result.error || "Digest failed.",
+      });
+    }
+    return res.status(200).json({ ok: true, sent: true });
+  } catch (err) {
+    console.error("[Cron Digest] Error:", err.message);
+    return res.status(500).json({ ok: false, error: "Digest failed." });
   }
 });
 

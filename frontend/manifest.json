@@ -1,0 +1,11 @@
+{
+  "name": "Sukirat Studio Analytics",
+  "short_name": "Studio Analytics",
+  "start_url": "/studio-analytics",
+  "scope": "/studio-analytics",
+  "display": "standalone",
+  "background_color": "#060606",
+  "theme_color": "#c9a96e",
+  "description": "Private portfolio analytics, leads CRM, uptime monitor, and security console."
+}
+

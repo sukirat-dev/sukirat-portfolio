@@ -3,15 +3,24 @@ const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
+const rateLimit = require("express-rate-limit");
 
 const Contact = require("../models/Contact");
 const AnalyticsEvent = require("../models/AnalyticsEvent");
 const AnalyticsSession = require("../models/AnalyticsSession");
 const AdminAuthAttempt = require("../models/AdminAuthAttempt");
 const AdminOtpChallenge = require("../models/AdminOtpChallenge");
+const AdminAuditLog = require("../models/AdminAuditLog");
+const AdminSecurityState = require("../models/AdminSecurityState");
+const AdminSession = require("../models/AdminSession");
+const StudioSettings = require("../models/StudioSettings");
 const { ensureDatabaseConnected } = require("../utils/db");
 const { getClientIp, hashDailyIp } = require("../utils/ipHash");
-const { getResendConfig, sendAdminOtpEmail } = require("../services/resendOtp");
+const { parseUserAgent } = require("../utils/userAgent");
+const { getResendConfig, sendAdminOtpEmail, sendLeadReplyEmail } = require("../services/resendOtp");
+const { recordAuditLog } = require("../services/auditLog");
+const { checkAllowlistedUptime, getCachedUptimeSummary } = require("../services/uptime");
+const { buildAndSendWeeklyDigest } = require("../services/digest");
 const {
   ADMIN_COOKIE_NAME,
   getAdminConfig,
@@ -36,7 +45,36 @@ const OTP_MAX_CHALLENGES_PER_WINDOW = 5;
 const DUMMY_BCRYPT_HASH = "$2a$12$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234";
 
 const REFERRER_ORDER = ["LinkedIn", "GitHub", "Direct", "Instagram", "Google Search", "Other"];
-const PROJECT_NAMES = ["LifeDrop", "Rudra Dance School", "Sodhi Growth Hub"];
+const PROJECT_NAMES = ["Rudra Dance School", "Sodhi Growth Hub", "LifeDrop"];
+const PROJECT_META = {
+  "Rudra Dance School": {
+    id: "rudra",
+    liveUrl: "https://rudra-dance-school.vercel.app/",
+    githubUrl: "https://github.com/sukirat-dev/RUDRA-DANCE-SCHOOL-",
+  },
+  "Sodhi Growth Hub": {
+    id: "sodhi",
+    liveUrl: "https://sodhi-growth-hub.vercel.app/",
+    githubUrl: "https://github.com/sukirat-dev/sodhi-growth-hub-",
+  },
+  LifeDrop: {
+    id: "lifedrop",
+    liveUrl: "https://life-drop-blood-donation-system.vercel.app/",
+    githubUrl: "https://github.com/sukirat-dev/LifeDrop-Blood-Donation-System",
+  },
+};
+const SECTION_ORDER = ["home", "about", "skills", "projects", "journey", "certifications", "contact"];
+const ALLOWED_LEAD_STATUSES = new Set(["new", "replied", "in_discussion", "closed"]);
+
+const replyLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, res) => {
+    res.status(429).json({ ok: false, error: "Too many email replies sent this hour." });
+  },
+});
 
 router.use(requireAdminSecurityHeaders);
 
@@ -70,9 +108,31 @@ function maskEmail(email) {
   return `${local.slice(0, 2)}***@${domain}`;
 }
 
-function issueAdminSessionCookie(req, res, cfg) {
+async function issueAdminSessionCookie(req, res, cfg) {
+  const jti = crypto.randomBytes(16).toString("hex");
+  const secState = await AdminSecurityState.findOneAndUpdate(
+    { key: "singleton" },
+    { $setOnInsert: { key: "singleton", tokenVersion: 1, updatedAt: new Date() } },
+    { upsert: true, new: true }
+  );
+  const tv = secState?.tokenVersion || 1;
+  const uaInfo = parseUserAgent(req?.headers?.["user-agent"] || "");
+  const ipHash = hashDailyIp(getClientIp(req));
+  const now = new Date();
+
+  await AdminSession.create({
+    jti,
+    email: cfg.email,
+    device: uaInfo.deviceType,
+    browser: uaInfo.label,
+    ipHashPrefix: ipHash.slice(0, 12),
+    createdAt: now,
+    lastSeenAt: now,
+    expiresAt: new Date(now.getTime() + TOKEN_TTL_SECONDS * 1000),
+  });
+
   const token = jwt.sign(
-    { role: "admin", email: cfg.email },
+    { role: "admin", email: cfg.email, jti, tv },
     cfg.jwtSecret,
     { algorithm: "HS256", expiresIn: TOKEN_TTL_SECONDS }
   );
@@ -217,12 +277,14 @@ router.post("/login", requireSameOriginCsrf, async (req, res) => {
       );
 
       if (lockedUntil) {
+        await recordAuditLog({ action: "wrong_password", req, detail: "Rate lock triggered" });
         return res.status(429).json({
           ok: false,
           error: "Too many failed attempts. Please try again later.",
         });
       }
 
+      await recordAuditLog({ action: "wrong_password", req, detail: `Attempt ${nextAttempts}` });
       return res.status(401).json({
         ok: false,
         error: "Invalid credentials",
@@ -234,7 +296,8 @@ router.post("/login", requireSameOriginCsrf, async (req, res) => {
 
     // Allow skipping OTP ONLY when explicitly disabled outside production
     if (!isOtpEnforced()) {
-      issueAdminSessionCookie(req, res, cfg);
+      await issueAdminSessionCookie(req, res, cfg);
+      await recordAuditLog({ action: "login_success", req, detail: "Direct dev login" });
       return res.status(200).json({
         ok: true,
         authenticated: true,
@@ -436,6 +499,7 @@ router.post("/login/verify-otp", requireSameOriginCsrf, async (req, res) => {
 
       if (!updated || updated.attempts >= OTP_MAX_ATTEMPTS) {
         await AdminOtpChallenge.deleteOne({ _id: challenge._id });
+        await recordAuditLog({ action: "wrong_otp", req, detail: "Max OTP attempts reached" });
         return res.status(429).json({
           ok: false,
           error: "Too many incorrect codes. Please sign in again.",
@@ -443,6 +507,7 @@ router.post("/login/verify-otp", requireSameOriginCsrf, async (req, res) => {
         });
       }
 
+      await recordAuditLog({ action: "wrong_otp", req, detail: `Attempt ${updated.attempts}` });
       const remainingAttempts = OTP_MAX_ATTEMPTS - updated.attempts;
       return res.status(401).json({
         ok: false,
@@ -468,7 +533,8 @@ router.post("/login/verify-otp", requireSameOriginCsrf, async (req, res) => {
       });
     }
 
-    issueAdminSessionCookie(req, res, cfg);
+    await issueAdminSessionCookie(req, res, cfg);
+    await recordAuditLog({ action: "login_success", req, detail: "Verified via 2FA Email OTP" });
 
     return res.status(200).json({
       ok: true,
@@ -604,6 +670,12 @@ router.post("/login/resend-otp", requireSameOriginCsrf, async (req, res) => {
       });
     }
 
+    await recordAuditLog({
+      action: "otp_resent",
+      req,
+      detail: `Resend ${updated.resendCount} of ${OTP_MAX_RESENDS}`,
+    });
+
     return res.status(200).json({
       ok: true,
       maskedEmail: maskEmail(cfg.email),
@@ -621,7 +693,21 @@ router.post("/login/resend-otp", requireSameOriginCsrf, async (req, res) => {
 });
 
 // POST /api/admin/logout
-router.post("/logout", requireSameOriginCsrf, (req, res) => {
+router.post("/logout", requireSameOriginCsrf, async (req, res) => {
+  const cfg = getAdminConfig();
+  const token = req.cookies?.[ADMIN_COOKIE_NAME];
+  if (token && cfg.jwtSecret) {
+    try {
+      const payload = jwt.verify(token, cfg.jwtSecret, { algorithms: ["HS256"] });
+      if (payload?.jti) {
+        await AdminSession.deleteOne({ jti: payload.jti });
+      }
+      await recordAuditLog({ action: "logout", req, detail: "Signed out current session" });
+    } catch (_) {
+      // Ignore expired/invalid token on logout
+    }
+  }
+
   res.clearCookie(ADMIN_COOKIE_NAME, {
     httpOnly: true,
     secure: isSecureCookie(req),
@@ -632,13 +718,46 @@ router.post("/logout", requireSameOriginCsrf, (req, res) => {
 });
 
 // GET /api/admin/me
-router.get("/me", requireAdminAuth, (req, res) => {
+router.get("/me", requireAdminAuth, async (req, res) => {
+  let unreadLeadsCount = 0;
+  try {
+    unreadLeadsCount = await Contact.countDocuments({
+      $or: [{ status: "new" }, { status: { $exists: false }, read: false }],
+    });
+  } catch (_) {
+    unreadLeadsCount = 0;
+  }
+
   return res.status(200).json({
     ok: true,
     authenticated: true,
     email: req.admin.email,
+    unreadLeadsCount,
   });
 });
+
+function formatActivityAction(ev) {
+  switch (ev.eventType) {
+    case "project_click":
+      return `Clicked ${ev.projectName || "project"} (${ev.clickTarget === "github" ? "GitHub" : "Live Demo"})`;
+    case "whatsapp_click":
+      return "Opened WhatsApp chat";
+    case "contact_submit":
+    case "form_submit":
+      return "Submitted contact form";
+    case "form_start":
+      return "Started contact form";
+    case "cv_click":
+    case "resume_download":
+      return ev.clickTarget === "cv_view" ? "Viewed CV PDF" : "Downloaded CV";
+    case "section_view":
+      return `Viewed ${ev.sectionId || "section"} section`;
+    case "scroll_depth":
+      return `Scrolled to ${ev.scrollMilestone || 0}%`;
+    default:
+      return `Visited ${ev.path || "/"}`;
+  }
+}
 
 // GET /api/admin/overview
 router.get("/overview", requireAdminAuth, async (req, res) => {
@@ -662,6 +781,7 @@ router.get("/overview", requireAdminAuth, async (req, res) => {
       projectClicks,
       whatsappClicks,
       contactLeadsCount,
+      unreadLeadsCount,
       prevPageviews,
       prevUniqueHashes,
       prevProjectClicks,
@@ -670,6 +790,7 @@ router.get("/overview", requireAdminAuth, async (req, res) => {
       dailyAgg,
       referrerAgg,
       recentEvents,
+      recentActivityEvents,
       projectClickAgg,
       whatsappTotalClicks,
     ] = await Promise.all([
@@ -679,6 +800,9 @@ router.get("/overview", requireAdminAuth, async (req, res) => {
       AnalyticsEvent.countDocuments({ ...dateFilter, eventType: "project_click" }),
       AnalyticsEvent.countDocuments({ ...dateFilter, eventType: "whatsapp_click" }),
       Contact.countDocuments(dateFilter),
+      Contact.countDocuments({
+        $or: [{ status: "new" }, { status: { $exists: false }, read: false }],
+      }),
       prevDateFilter ? AnalyticsEvent.countDocuments({ ...prevDateFilter, eventType: "pageview" }) : null,
       prevDateFilter ? AnalyticsEvent.distinct("visitorHash", { ...prevDateFilter, eventType: "pageview" }) : null,
       prevDateFilter ? AnalyticsEvent.countDocuments({ ...prevDateFilter, eventType: "project_click" }) : null,
@@ -717,6 +841,15 @@ router.get("/overview", requireAdminAuth, async (req, res) => {
         .limit(20)
         .select("location device referrerSource path createdAt")
         .lean(),
+      AnalyticsEvent.find({
+        ...dateFilter,
+        eventType: { $in: ["pageview", "project_click", "whatsapp_click", "contact_submit", "form_submit", "cv_click", "resume_download", "section_view"] },
+        ...(searchFilter || {}),
+      })
+        .sort({ createdAt: -1 })
+        .limit(12)
+        .select("eventType location device projectName clickTarget sectionId scrollMilestone path createdAt")
+        .lean(),
       AnalyticsEvent.aggregate([
         { $match: { ...dateFilter, eventType: "project_click" } },
         { $group: { _id: "$projectName", count: { $sum: 1 } } },
@@ -730,7 +863,6 @@ router.get("/overview", requireAdminAuth, async (req, res) => {
     const prevContactAndWa =
       prevWhatsappClicks !== null && prevContactLeads !== null ? prevWhatsappClicks + prevContactLeads : null;
 
-    // Build continuous daily series
     const dailyMap = new Map(dailyAgg.map((d) => [d.date, d]));
     const series = [];
     let seriesStart = start;
@@ -754,7 +886,6 @@ router.get("/overview", requireAdminAuth, async (req, res) => {
       cursor.setUTCDate(cursor.getUTCDate() + 1);
     }
 
-    // Referrers breakdown
     const refMap = new Map(referrerAgg.map((r) => [r._id || "Other", r.count]));
     const totalRefCount = Array.from(refMap.values()).reduce((sum, n) => sum + n, 0);
     const topReferrers = REFERRER_ORDER.map((source) => {
@@ -763,20 +894,33 @@ router.get("/overview", requireAdminAuth, async (req, res) => {
       return { source, count, percentage };
     }).sort((a, b) => b.count - a.count);
 
-    // Project & link clicks breakdown
     const projMap = new Map(projectClickAgg.map((p) => [p._id, p.count]));
     const clicksBreakdown = [
-      { label: "LifeDrop", count: projMap.get("LifeDrop") || 0 },
       { label: "Rudra Dance School", count: projMap.get("Rudra Dance School") || 0 },
       { label: "Sodhi Growth Hub", count: projMap.get("Sodhi Growth Hub") || 0 },
+      { label: "LifeDrop", count: projMap.get("LifeDrop") || 0 },
       { label: "WhatsApp Button", count: whatsappTotalClicks },
       { label: "Contact Form", count: contactLeadsCount },
     ];
+
+    const cachedUptime = getCachedUptimeSummary();
+    const uptimeByName = new Map((cachedUptime?.sites || []).map((s) => [s.name, s]));
+    const projectsHealth = PROJECT_NAMES.map((name) => {
+      const hit = uptimeByName.get(name);
+      return {
+        name,
+        clicks: projMap.get(name) || 0,
+        status: hit?.status || "unchecked",
+        latencyMs: hit?.latencyMs || null,
+        httpCode: hit?.httpCode || null,
+      };
+    });
 
     return res.status(200).json({
       ok: true,
       range,
       onlineCount,
+      unreadLeadsCount,
       kpis: {
         totalVisitors: totalPageviews,
         uniqueVisitors,
@@ -788,6 +932,12 @@ router.get("/overview", requireAdminAuth, async (req, res) => {
           projectClicks: calcPercentChange(projectClicks, prevProjectClicks),
           contactAndWhatsapp: calcPercentChange(contactAndWhatsapp, prevContactAndWa),
         },
+        isNew: {
+          totalVisitors: prevPageviews === 0 && totalPageviews > 0,
+          uniqueVisitors: prevUnique === 0 && uniqueVisitors > 0,
+          projectClicks: prevProjectClicks === 0 && projectClicks > 0,
+          contactAndWhatsapp: prevContactAndWa === 0 && contactAndWhatsapp > 0,
+        },
       },
       series,
       topReferrers,
@@ -798,6 +948,13 @@ router.get("/overview", requireAdminAuth, async (req, res) => {
         path: ev.path || "/",
         createdAt: ev.createdAt,
       })),
+      recentActivity: recentActivityEvents.map((ev) => ({
+        location: ev.location?.label || "Unknown",
+        deviceType: ev.device?.deviceType || "Desktop",
+        actionText: formatActivityAction(ev),
+        createdAt: ev.createdAt,
+      })),
+      projectsHealth,
       clicksBreakdown,
     });
   } catch (err) {
@@ -814,6 +971,7 @@ router.get("/live", requireAdminAuth, async (req, res) => {
   }
 
   const activeCutoff = new Date(Date.now() - 5 * 60 * 1000);
+  const timelineCutoff = new Date(Date.now() - 60 * 60 * 1000);
   const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 80) : "";
   const filter = { lastSeenAt: { $gte: activeCutoff } };
   if (q) {
@@ -827,11 +985,18 @@ router.get("/live", requireAdminAuth, async (req, res) => {
   }
 
   try {
-    const sessions = await AnalyticsSession.find(filter)
-      .sort({ lastSeenAt: -1 })
-      .limit(100)
-      .select("location referrerSource device currentPath lastSeenAt startedAt")
-      .lean();
+    const [sessions, recentTimeline] = await Promise.all([
+      AnalyticsSession.find(filter)
+        .sort({ lastSeenAt: -1 })
+        .limit(100)
+        .select("location referrerSource device currentPath lastSeenAt startedAt")
+        .lean(),
+      AnalyticsEvent.find({ createdAt: { $gte: timelineCutoff } })
+        .sort({ createdAt: -1 })
+        .limit(20)
+        .select("eventType location device referrerSource projectName clickTarget sectionId scrollMilestone path createdAt")
+        .lean(),
+    ]);
 
     return res.status(200).json({
       ok: true,
@@ -840,14 +1005,179 @@ router.get("/live", requireAdminAuth, async (req, res) => {
         location: s.location?.label || "Unknown",
         source: s.referrerSource || "Direct",
         device: s.device?.label || "Other",
+        deviceType: s.device?.deviceType || "Desktop",
         path: s.currentPath || "/",
         lastSeenAt: s.lastSeenAt,
         startedAt: s.startedAt,
+      })),
+      timeline: recentTimeline.map((ev) => ({
+        location: ev.location?.label || "Unknown",
+        source: ev.referrerSource || "Direct",
+        device: ev.device?.label || "Other",
+        actionText: formatActivityAction(ev),
+        createdAt: ev.createdAt,
       })),
     });
   } catch (err) {
     console.error("[Admin Live] Error:", err.message);
     return res.status(500).json({ ok: false, error: "Failed to load live visitors." });
+  }
+});
+
+// GET /api/admin/funnel
+router.get("/funnel", requireAdminAuth, async (req, res) => {
+  const isDbConnected = await ensureDatabaseConnected();
+  if (!isDbConnected) {
+    return res.status(503).json({ ok: false, error: "Database unavailable." });
+  }
+
+  const { range, start, end } = getRangeWindows(req.query.range);
+  const dateFilter = start ? { createdAt: { $gte: start, $lte: end } } : {};
+
+  try {
+    const [
+      visitSessions,
+      projectsViewSessions,
+      demoGithubSessions,
+      waOrFormStartSessions,
+      formSubmitSessions,
+      contactSubmittedCount,
+      scrollAgg,
+      sectionViewAgg,
+      sectionDwellAgg,
+      deviceTypeAgg,
+      browserAgg,
+      osAgg,
+      locationAgg,
+      resumeCounts,
+      lcpValues,
+    ] = await Promise.all([
+      AnalyticsEvent.distinct("sessionId", { ...dateFilter, eventType: "pageview" }),
+      AnalyticsEvent.distinct("sessionId", {
+        ...dateFilter,
+        $or: [
+          { eventType: "section_view", sectionId: "projects" },
+          { eventType: "project_click" },
+        ],
+      }),
+      AnalyticsEvent.distinct("sessionId", { ...dateFilter, eventType: "project_click" }),
+      AnalyticsEvent.distinct("sessionId", {
+        ...dateFilter,
+        eventType: { $in: ["whatsapp_click", "form_start"] },
+      }),
+      AnalyticsEvent.distinct("sessionId", {
+        ...dateFilter,
+        eventType: { $in: ["form_submit", "contact_submit"] },
+      }),
+      Contact.countDocuments(dateFilter),
+      AnalyticsEvent.aggregate([
+        { $match: { ...dateFilter, eventType: "scroll_depth" } },
+        { $group: { _id: "$scrollMilestone", sessions: { $addToSet: "$sessionId" } } },
+        { $project: { _id: 0, milestone: "$_id", count: { $size: "$sessions" } } },
+      ]),
+      AnalyticsEvent.aggregate([
+        { $match: { ...dateFilter, eventType: "section_view", sectionId: { $ne: "" } } },
+        { $group: { _id: "$sectionId", views: { $sum: 1 }, sessions: { $addToSet: "$sessionId" } } },
+      ]),
+      AnalyticsEvent.aggregate([
+        { $match: { ...dateFilter, eventType: "section_dwell", sectionId: { $ne: "" }, dwellMs: { $gt: 0 } } },
+        { $group: { _id: "$sectionId", avgMs: { $avg: "$dwellMs" }, samples: { $sum: 1 } } },
+      ]),
+      AnalyticsEvent.aggregate([
+        { $match: { ...dateFilter, eventType: "pageview" } },
+        { $group: { _id: "$device.deviceType", count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+      ]),
+      AnalyticsEvent.aggregate([
+        { $match: { ...dateFilter, eventType: "pageview" } },
+        { $group: { _id: "$device.browser", count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+      ]),
+      AnalyticsEvent.aggregate([
+        { $match: { ...dateFilter, eventType: "pageview" } },
+        { $group: { _id: "$device.os", count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+      ]),
+      AnalyticsEvent.aggregate([
+        { $match: { ...dateFilter, eventType: "pageview" } },
+        { $group: { _id: "$location.label", count: { $sum: 1 }, visitors: { $addToSet: "$visitorHash" } } },
+        { $project: { _id: 0, label: "$_id", views: "$count", unique: { $size: "$visitors" } } },
+        { $sort: { views: -1 } },
+        { $limit: 12 },
+      ]),
+      AnalyticsEvent.aggregate([
+        { $match: { ...dateFilter, eventType: { $in: ["resume_download", "cv_click"] } } },
+        { $group: { _id: "$clickTarget", count: { $sum: 1 } } },
+      ]),
+      AnalyticsEvent.find({ ...dateFilter, eventType: "lcp_metric", lcpMs: { $gt: 0 } })
+        .sort({ createdAt: -1 })
+        .limit(500)
+        .select("lcpMs")
+        .lean(),
+    ]);
+
+    const visitCount = visitSessions.length;
+    const submittedCount = Math.max(formSubmitSessions.length, contactSubmittedCount);
+    const funnel = [
+      { step: "Portfolio Visit", count: visitCount },
+      { step: "Projects Viewed", count: projectsViewSessions.length },
+      { step: "Demo / GitHub Click", count: demoGithubSessions.length },
+      { step: "WhatsApp / Form Start", count: waOrFormStartSessions.length },
+      { step: "Form Submitted", count: submittedCount },
+    ];
+
+    const scrollMap = new Map(scrollAgg.map((r) => [Number(r.milestone), r.count]));
+    const scrollDepth = [25, 50, 75, 100].map((pct) => {
+      const count = scrollMap.get(pct) || 0;
+      const rate = visitCount > 0 ? Math.min(100, Math.round((count / visitCount) * 100)) : 0;
+      return { milestone: pct, count, rate };
+    });
+
+    const secViewMap = new Map(sectionViewAgg.map((r) => [r._id, { views: r.views, unique: r.sessions.length }]));
+    const secDwellMap = new Map(sectionDwellAgg.map((r) => [r._id, Math.round((r.avgMs || 0) / 1000)]));
+    const sectionStats = SECTION_ORDER.map((id) => ({
+      sectionId: id,
+      views: secViewMap.get(id)?.views || 0,
+      uniqueSessions: secViewMap.get(id)?.unique || 0,
+      avgDwellSec: secDwellMap.get(id) || 0,
+    }));
+
+    const resMap = new Map(resumeCounts.map((r) => [r._id || "cv_download", r.count]));
+    const resume = {
+      downloads: resMap.get("cv_download") || 0,
+      views: resMap.get("cv_view") || 0,
+      total: (resMap.get("cv_download") || 0) + (resMap.get("cv_view") || 0),
+    };
+
+    const sortedLcp = lcpValues.map((x) => x.lcpMs).filter(Number.isFinite).sort((a, b) => a - b);
+    let lcp = { sampleCount: 0, avgMs: null, p75Ms: null, rating: "No data" };
+    if (sortedLcp.length > 0) {
+      const sum = sortedLcp.reduce((a, b) => a + b, 0);
+      const avgMs = Math.round(sum / sortedLcp.length);
+      const p75Idx = Math.min(sortedLcp.length - 1, Math.floor(sortedLcp.length * 0.75));
+      const p75Ms = Math.round(sortedLcp[p75Idx]);
+      let rating = "Good";
+      if (p75Ms > 4000) rating = "Poor";
+      else if (p75Ms > 2500) rating = "Needs Improvement";
+      lcp = { sampleCount: sortedLcp.length, avgMs, p75Ms, rating };
+    }
+
+    return res.status(200).json({
+      ok: true,
+      range,
+      funnel,
+      scrollDepth,
+      sectionStats,
+      devices: deviceTypeAgg.map((d) => ({ label: d._id || "Desktop", count: d.count })),
+      browsers: browserAgg.map((b) => ({ label: b._id || "Other", count: b.count })),
+      oses: osAgg.map((o) => ({ label: o._id || "Other", count: o.count })),
+      locations: locationAgg,
+      resume,
+      lcp,
+    });
+  } catch (err) {
+    console.error("[Admin Funnel] Error:", err.message);
+    return res.status(500).json({ ok: false, error: "Failed to load funnel & speed metrics." });
   }
 });
 
@@ -862,7 +1192,7 @@ router.get("/projects", requireAdminAuth, async (req, res) => {
   const dateFilter = start ? { createdAt: { $gte: start, $lte: end } } : {};
 
   try {
-    const [projectAgg, engagementAgg, contactCount] = await Promise.all([
+    const [projectAgg, lastClickAgg, totalPageviews, engagementAgg, contactCount] = await Promise.all([
       AnalyticsEvent.aggregate([
         { $match: { ...dateFilter, eventType: "project_click" } },
         {
@@ -873,11 +1203,20 @@ router.get("/projects", requireAdminAuth, async (req, res) => {
         },
       ]),
       AnalyticsEvent.aggregate([
-        { $match: { ...dateFilter, eventType: { $in: ["whatsapp_click", "cv_click"] } } },
+        { $match: { eventType: "project_click" } },
+        { $group: { _id: "$projectName", lastClickedAt: { $max: "$createdAt" } } },
+      ]),
+      AnalyticsEvent.countDocuments({ ...dateFilter, eventType: "pageview" }),
+      AnalyticsEvent.aggregate([
+        { $match: { ...dateFilter, eventType: { $in: ["whatsapp_click", "cv_click", "resume_download"] } } },
         { $group: { _id: "$clickTarget", count: { $sum: 1 } } },
       ]),
       Contact.countDocuments(dateFilter),
     ]);
+
+    const lastClickMap = new Map(lastClickAgg.map((r) => [r._id, r.lastClickedAt]));
+    const cachedUptime = getCachedUptimeSummary();
+    const uptimeMap = new Map((cachedUptime?.sites || []).map((s) => [s.name, s]));
 
     const projects = PROJECT_NAMES.map((name) => {
       let liveDemo = 0;
@@ -888,11 +1227,21 @@ router.get("/projects", requireAdminAuth, async (req, res) => {
           if (row._id.clickTarget === "github") github = row.count;
         }
       }
+      const total = liveDemo + github;
+      const conversionShare =
+        totalPageviews > 0 ? Number(((total / totalPageviews) * 100).toFixed(1)) : 0;
+      const uptime = uptimeMap.get(name);
       return {
         name,
         liveDemo,
         github,
-        total: liveDemo + github,
+        total,
+        conversionShare,
+        lastClickedAt: lastClickMap.get(name) || null,
+        liveUrl: PROJECT_META[name]?.liveUrl || "",
+        githubUrl: PROJECT_META[name]?.githubUrl || "",
+        uptimeStatus: uptime?.status || "unchecked",
+        latencyMs: uptime?.latencyMs || null,
       };
     });
 
@@ -909,6 +1258,18 @@ router.get("/projects", requireAdminAuth, async (req, res) => {
   } catch (err) {
     console.error("[Admin Projects] Error:", err.message);
     return res.status(500).json({ ok: false, error: "Failed to load project analytics." });
+  }
+});
+
+// GET /api/admin/projects/uptime
+router.get("/projects/uptime", requireAdminAuth, async (req, res) => {
+  const force = req.query.force === "1" || req.query.force === "true";
+  try {
+    const result = await checkAllowlistedUptime({ force });
+    return res.status(200).json({ ok: true, ...result });
+  } catch (err) {
+    console.error("[Admin Uptime] Error:", err.message);
+    return res.status(500).json({ ok: false, error: "Failed to check project uptime." });
   }
 });
 
@@ -934,38 +1295,105 @@ router.get("/referrers", requireAdminAuth, async (req, res) => {
     : {};
 
   try {
-    const rows = await AnalyticsEvent.aggregate([
-      { $match: { ...dateFilter, eventType: "pageview", ...extraMatch } },
-      {
-        $group: {
-          _id: {
-            source: "$referrerSource",
-            host: "$referrerHost",
-            utmSource: "$utmSource",
-            utmMedium: "$utmMedium",
-            utmCampaign: "$utmCampaign",
+    const [rows, sourceAgg, utmAgg] = await Promise.all([
+      AnalyticsEvent.aggregate([
+        { $match: { ...dateFilter, eventType: "pageview", ...extraMatch } },
+        {
+          $group: {
+            _id: {
+              source: "$referrerSource",
+              host: "$referrerHost",
+              utmSource: "$utmSource",
+              utmMedium: "$utmMedium",
+              utmCampaign: "$utmCampaign",
+            },
+            views: { $sum: 1 },
+            visitorsSet: { $addToSet: "$visitorHash" },
           },
-          views: { $sum: 1 },
-          visitorsSet: { $addToSet: "$visitorHash" },
         },
-      },
-      {
-        $project: {
-          _id: 0,
-          source: "$_id.source",
-          host: "$_id.host",
-          utmSource: "$_id.utmSource",
-          utmMedium: "$_id.utmMedium",
-          utmCampaign: "$_id.utmCampaign",
-          views: 1,
-          uniqueVisitors: { $size: "$visitorsSet" },
+        {
+          $project: {
+            _id: 0,
+            source: "$_id.source",
+            host: "$_id.host",
+            utmSource: "$_id.utmSource",
+            utmMedium: "$_id.utmMedium",
+            utmCampaign: "$_id.utmCampaign",
+            views: 1,
+            uniqueVisitors: { $size: "$visitorsSet" },
+          },
         },
-      },
-      { $sort: { views: -1 } },
-      { $limit: 50 },
+        { $sort: { views: -1 } },
+        { $limit: 50 },
+      ]),
+      AnalyticsEvent.aggregate([
+        { $match: { ...dateFilter, eventType: "pageview" } },
+        { $group: { _id: "$referrerSource", count: { $sum: 1 } } },
+      ]),
+      AnalyticsEvent.aggregate([
+        {
+          $match: {
+            ...dateFilter,
+            eventType: "pageview",
+            $or: [{ utmSource: { $ne: "" } }, { utmCampaign: { $ne: "" } }],
+          },
+        },
+        {
+          $group: {
+            _id: {
+              utmSource: "$utmSource",
+              utmMedium: "$utmMedium",
+              utmCampaign: "$utmCampaign",
+            },
+            visits: { $sum: 1 },
+            visitors: { $addToSet: "$visitorHash" },
+          },
+        },
+        {
+          $project: {
+            _id: 0,
+            utmSource: "$_id.utmSource",
+            utmMedium: "$_id.utmMedium",
+            utmCampaign: "$_id.utmCampaign",
+            visits: 1,
+            uniqueVisitors: { $size: "$visitors" },
+          },
+        },
+        { $sort: { visits: -1 } },
+        { $limit: 25 },
+      ]),
     ]);
 
-    return res.status(200).json({ ok: true, range, referrers: rows });
+    const srcMap = new Map(sourceAgg.map((r) => [r._id || "Other", r.count]));
+    const total = Array.from(srcMap.values()).reduce((a, b) => a + b, 0);
+    const topReferrers = REFERRER_ORDER.map((source) => {
+      const count = srcMap.get(source) || 0;
+      const percentage = total > 0 ? Number(((count / total) * 100).toFixed(1)) : 0;
+      return { source, count, percentage };
+    }).sort((a, b) => b.count - a.count);
+
+    const directCount = srcMap.get("Direct") || 0;
+    const searchCount = srcMap.get("Google Search") || 0;
+    const socialCount =
+      (srcMap.get("LinkedIn") || 0) +
+      (srcMap.get("Instagram") || 0) +
+      (srcMap.get("GitHub") || 0);
+    const otherCount = srcMap.get("Other") || 0;
+
+    return res.status(200).json({
+      ok: true,
+      range,
+      referrers: rows,
+      topReferrers,
+      utmCampaigns: utmAgg,
+      channelGroups: [
+        { label: "Direct", count: directCount },
+        { label: "Social & Dev", count: socialCount },
+        { label: "Search", count: searchCount },
+        { label: "Other", count: otherCount },
+      ],
+      hasSocialTraffic: socialCount > 0,
+    });
   } catch (err) {
     console.error("[Admin Referrers] Error:", err.message);
     return res.status(500).json({ ok: false, error: "Failed to load referrers." });
@@ -980,21 +1408,51 @@ router.get("/leads", requireAdminAuth, async (req, res) => {
   }
 
   const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 80) : "";
-  const filter = {};
+  const statusFilter = typeof req.query.status === "string" ? req.query.status.trim() : "";
+
+  const baseFilter = {};
   if (q) {
     const rx = new RegExp(escapeRegex(q), "i");
-    filter.$or = [{ name: rx }, { email: rx }, { subject: rx }, { message: rx }];
+    baseFilter.$or = [{ name: rx }, { email: rx }, { subject: rx }, { message: rx }, { notes: rx }];
+  }
+
+  const queryFilter = { ...baseFilter };
+  if (ALLOWED_LEAD_STATUSES.has(statusFilter)) {
+    if (statusFilter === "new") {
+      queryFilter.$and = [
+        ...(queryFilter.$and || []),
+        { $or: [{ status: "new" }, { status: { $exists: false }, read: false }] },
+      ];
+    } else if (statusFilter === "replied") {
+      queryFilter.$and = [
+        ...(queryFilter.$and || []),
+        { $or: [{ status: "replied" }, { status: { $exists: false }, read: true }] },
+      ];
+    } else {
+      queryFilter.status = statusFilter;
+    }
   }
 
   try {
-    const leads = await Contact.find(filter)
-      .sort({ createdAt: -1 })
-      .limit(100)
-      .select("name email subject message read smsNotification createdAt")
-      .lean();
+    const [leads, allDocs] = await Promise.all([
+      Contact.find(queryFilter)
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .select("name email subject message read status notes source repliedAt smsNotification createdAt")
+        .lean(),
+      Contact.find({}).select("status read").lean(),
+    ]);
+
+    const counts = { all: allDocs.length, new: 0, replied: 0, in_discussion: 0, closed: 0 };
+    for (const d of allDocs) {
+      const st = d.status || (d.read ? "replied" : "new");
+      if (counts[st] !== undefined) counts[st] += 1;
+    }
 
     return res.status(200).json({
       ok: true,
+      emailRepliesEnabled: String(process.env.LEAD_EMAIL_REPLIES_ENABLED || "").trim().toLowerCase() === "true",
+      counts,
       leads: leads.map((item) => ({
         id: String(item._id),
         name: item.name,
@@ -1002,6 +1460,10 @@ router.get("/leads", requireAdminAuth, async (req, res) => {
         subject: item.subject,
         message: item.message,
         read: Boolean(item.read),
+        status: item.status || (item.read ? "replied" : "new"),
+        notes: item.notes || "",
+        source: item.source || "",
+        repliedAt: item.repliedAt || null,
         notificationStatus: item.smsNotification?.status || "pending",
         createdAt: item.createdAt,
       })),
@@ -1012,7 +1474,7 @@ router.get("/leads", requireAdminAuth, async (req, res) => {
   }
 });
 
-// PATCH /api/admin/leads/:id (mark read/unread)
+// PATCH /api/admin/leads/:id (update status, notes, read)
 router.patch("/leads/:id", requireAdminAuth, requireSameOriginCsrf, async (req, res) => {
   const { id } = req.params;
   if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -1024,18 +1486,105 @@ router.patch("/leads/:id", requireAdminAuth, requireSameOriginCsrf, async (req, 
     return res.status(503).json({ ok: false, error: "Database unavailable." });
   }
 
-  const read = typeof req.body?.read === "boolean" ? req.body.read : true;
+  const updateFields = {};
+  if (typeof req.body?.read === "boolean") {
+    updateFields.read = req.body.read;
+    if (!req.body?.status) {
+      updateFields.status = req.body.read ? "replied" : "new";
+    }
+  }
+  if (typeof req.body?.status === "string" && ALLOWED_LEAD_STATUSES.has(req.body.status)) {
+    updateFields.status = req.body.status;
+    updateFields.read = req.body.status !== "new";
+    if (req.body.status === "replied") {
+      updateFields.repliedAt = new Date();
+    }
+  }
+  if (typeof req.body?.notes === "string") {
+    updateFields.notes = req.body.notes.trim().slice(0, 2000);
+  }
+
+  if (Object.keys(updateFields).length === 0) {
+    return res.status(400).json({ ok: false, error: "Nothing to update." });
+  }
+
   try {
-    const updated = await Contact.findByIdAndUpdate(id, { $set: { read } }, { new: true })
-      .select("_id read")
+    const updated = await Contact.findByIdAndUpdate(id, { $set: updateFields }, { new: true })
+      .select("_id read status notes repliedAt")
       .lean();
     if (!updated) {
       return res.status(404).json({ ok: false, error: "Lead not found." });
     }
-    return res.status(200).json({ ok: true, id: String(updated._id), read: updated.read });
+    return res.status(200).json({
+      ok: true,
+      id: String(updated._id),
+      read: updated.read,
+      status: updated.status || (updated.read ? "replied" : "new"),
+      notes: updated.notes || "",
+      repliedAt: updated.repliedAt || null,
+    });
   } catch (err) {
     console.error("[Admin Lead Patch] Error:", err.message);
     return res.status(500).json({ ok: false, error: "Failed to update lead." });
+  }
+});
+
+// POST /api/admin/leads/:id/reply (Resend email reply, gated by LEAD_EMAIL_REPLIES_ENABLED === 'true')
+router.post("/leads/:id/reply", requireAdminAuth, requireSameOriginCsrf, replyLimiter, async (req, res) => {
+  const repliesEnabled = String(process.env.LEAD_EMAIL_REPLIES_ENABLED || "").trim().toLowerCase() === "true";
+  if (!repliesEnabled) {
+    return res.status(400).json({
+      ok: false,
+      error: "Email replies are currently disabled. Verify a custom sender domain in Resend and set LEAD_EMAIL_REPLIES_ENABLED=true in environment variables to enable.",
+    });
+  }
+
+  const { id } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return res.status(400).json({ ok: false, error: "Invalid lead ID." });
+  }
+
+  const subject = typeof req.body?.subject === "string" ? req.body.subject.trim().slice(0, 160) : "";
+  const messageBody = typeof req.body?.message === "string" ? req.body.message.trim().slice(0, 4000) : "";
+  if (subject.length < 2 || messageBody.length < 5) {
+    return res.status(400).json({ ok: false, error: "Please provide both a subject and a message." });
+  }
+
+  const isDbConnected = await ensureDatabaseConnected();
+  if (!isDbConnected) {
+    return res.status(503).json({ ok: false, error: "Database unavailable." });
+  }
+
+  try {
+    const lead = await Contact.findById(id).lean();
+    if (!lead) {
+      return res.status(404).json({ ok: false, error: "Lead not found." });
+    }
+
+    const sendResult = await sendLeadReplyEmail({
+      toEmail: lead.email,
+      toName: lead.name,
+      subject,
+      messageBody,
+    });
+
+    if (!sendResult.ok) {
+      return res.status(sendResult.notConfigured ? 500 : 502).json({
+        ok: false,
+        error: sendResult.error || "Unable to send email reply.",
+      });
+    }
+
+    await Contact.updateOne(
+      { _id: id },
+      { $set: { status: "replied", read: true, repliedAt: new Date() } }
+    );
+    await recordAuditLog({ action: "lead_reply", req, detail: `Replied to lead ${id}` });
+
+    return res.status(200).json({ ok: true, status: "replied" });
+  } catch (err) {
+    console.error("[Admin Lead Reply] Error:", err.message);
+    return res.status(500).json({ ok: false, error: "Failed to send reply." });
   }
 });
 
@@ -1060,6 +1609,200 @@ router.delete("/leads/:id", requireAdminAuth, requireSameOriginCsrf, async (req,
   } catch (err) {
     console.error("[Admin Lead Delete] Error:", err.message);
     return res.status(500).json({ ok: false, error: "Failed to delete lead." });
+  }
+});
+
+// GET /api/admin/security
+router.get("/security", requireAdminAuth, async (req, res) => {
+  const isDbConnected = await ensureDatabaseConnected();
+  if (!isDbConnected) {
+    return res.status(503).json({ ok: false, error: "Database unavailable." });
+  }
+
+  const actionFilter = typeof req.query.action === "string" ? req.query.action.trim() : "";
+  const logQuery = actionFilter ? { action: actionFilter } : {};
+
+  try {
+    const [secState, sessions, auditLogs] = await Promise.all([
+      AdminSecurityState.findOne({ key: "singleton" }).lean(),
+      AdminSession.find({ expiresAt: { $gt: new Date() } })
+        .sort({ lastSeenAt: -1 })
+        .limit(20)
+        .lean(),
+      AdminAuditLog.find(logQuery).sort({ timestamp: -1 }).limit(50).lean(),
+    ]);
+
+    return res.status(200).json({
+      ok: true,
+      otpEnabled: isOtpEnforced(),
+      tokenVersion: secState?.tokenVersion || 1,
+      activeSessions: sessions.map((s) => ({
+        id: String(s._id),
+        isCurrent: Boolean(req.admin.jti && s.jti === req.admin.jti),
+        device: s.device || "Desktop",
+        browser: s.browser || "Unknown",
+        ipHashPrefix: s.ipHashPrefix || "",
+        createdAt: s.createdAt,
+        lastSeenAt: s.lastSeenAt,
+      })),
+      auditLogs: auditLogs.map((a) => ({
+        timestamp: a.timestamp,
+        action: a.action,
+        device: a.device,
+        ipHashPrefix: a.ipHashPrefix,
+        detail: a.detail,
+      })),
+    });
+  } catch (err) {
+    console.error("[Admin Security] Error:", err.message);
+    return res.status(500).json({ ok: false, error: "Failed to load security data." });
+  }
+});
+
+// POST /api/admin/security/logout-all
+router.post("/security/logout-all", requireAdminAuth, requireSameOriginCsrf, async (req, res) => {
+  const isDbConnected = await ensureDatabaseConnected();
+  if (!isDbConnected) {
+    return res.status(503).json({ ok: false, error: "Database unavailable." });
+  }
+
+  try {
+    await Promise.all([
+      AdminSecurityState.findOneAndUpdate(
+        { key: "singleton" },
+        { $inc: { tokenVersion: 1 }, $set: { updatedAt: new Date() } },
+        { upsert: true }
+      ),
+      AdminSession.deleteMany({}),
+    ]);
+
+    await recordAuditLog({ action: "logout_all", req, detail: "Invalidated all active admin tokens" });
+
+    res.clearCookie(ADMIN_COOKIE_NAME, {
+      httpOnly: true,
+      secure: isSecureCookie(req),
+      sameSite: "strict",
+      path: "/",
+    });
+
+    return res.status(200).json({ ok: true, loggedOutAll: true });
+  } catch (err) {
+    console.error("[Admin Logout All] Error:", err.message);
+    return res.status(500).json({ ok: false, error: "Failed to log out all devices." });
+  }
+});
+
+// GET /api/admin/settings
+router.get("/settings", requireAdminAuth, async (_req, res) => {
+  const isDbConnected = await ensureDatabaseConnected();
+  if (!isDbConnected) {
+    return res.status(503).json({ ok: false, error: "Database unavailable." });
+  }
+
+  try {
+    const doc = await StudioSettings.findOne({ key: "singleton" }).lean();
+    return res.status(200).json({
+      ok: true,
+      telegramLeadAlertsEnabled: doc ? doc.telegramLeadAlertsEnabled !== false : true,
+      autoThankYouEmailEnabled: Boolean(doc?.autoThankYouEmailEnabled),
+      emailRepliesEnvEnabled:
+        String(process.env.LEAD_EMAIL_REPLIES_ENABLED || "").trim().toLowerCase() === "true",
+      resendConfigured: getResendConfig().configured,
+    });
+  } catch (err) {
+    console.error("[Admin Settings Get] Error:", err.message);
+    return res.status(500).json({ ok: false, error: "Failed to load settings." });
+  }
+});
+
+// PATCH /api/admin/settings
+router.patch("/settings", requireAdminAuth, requireSameOriginCsrf, async (req, res) => {
+  const isDbConnected = await ensureDatabaseConnected();
+  if (!isDbConnected) {
+    return res.status(503).json({ ok: false, error: "Database unavailable." });
+  }
+
+  const updateSet = { updatedAt: new Date() };
+  if (typeof req.body?.telegramLeadAlertsEnabled === "boolean") {
+    updateSet.telegramLeadAlertsEnabled = req.body.telegramLeadAlertsEnabled;
+  }
+  if (typeof req.body?.autoThankYouEmailEnabled === "boolean") {
+    updateSet.autoThankYouEmailEnabled = req.body.autoThankYouEmailEnabled;
+  }
+
+  try {
+    const doc = await StudioSettings.findOneAndUpdate(
+      { key: "singleton" },
+      { $set: updateSet },
+      { upsert: true, new: true }
+    ).lean();
+
+    await recordAuditLog({ action: "settings_updated", req, detail: "Updated Studio alerts configuration" });
+
+    return res.status(200).json({
+      ok: true,
+      telegramLeadAlertsEnabled: doc.telegramLeadAlertsEnabled !== false,
+      autoThankYouEmailEnabled: Boolean(doc.autoThankYouEmailEnabled),
+    });
+  } catch (err) {
+    console.error("[Admin Settings Patch] Error:", err.message);
+    return res.status(500).json({ ok: false, error: "Failed to update settings." });
+  }
+});
+
+// POST /api/admin/maintenance/clear-analytics
+router.post("/maintenance/clear-analytics", requireAdminAuth, requireSameOriginCsrf, async (req, res) => {
+  if (req.body?.confirm !== "CLEAR") {
+    return res.status(400).json({ ok: false, error: 'Type "CLEAR" to confirm clearing analytics data.' });
+  }
+
+  const isDbConnected = await ensureDatabaseConnected();
+  if (!isDbConnected) {
+    return res.status(503).json({ ok: false, error: "Database unavailable." });
+  }
+
+  try {
+    const [eventsRes, sessionsRes] = await Promise.all([
+      AnalyticsEvent.deleteMany({}),
+      AnalyticsSession.deleteMany({}),
+    ]);
+
+    await recordAuditLog({
+      action: "clear_test_data",
+      req,
+      detail: `Cleared ${eventsRes.deletedCount || 0} events and ${sessionsRes.deletedCount || 0} sessions`,
+    });
+
+    return res.status(200).json({
+      ok: true,
+      deletedEvents: eventsRes.deletedCount || 0,
+      deletedSessions: sessionsRes.deletedCount || 0,
+    });
+  } catch (err) {
+    console.error("[Admin Clear Analytics] Error:", err.message);
+    return res.status(500).json({ ok: false, error: "Failed to clear analytics data." });
+  }
+});
+
+// POST /api/admin/digest/send-test
+router.post("/digest/send-test", requireAdminAuth, requireSameOriginCsrf, async (_req, res) => {
+  const isDbConnected = await ensureDatabaseConnected();
+  if (!isDbConnected) {
+    return res.status(503).json({ ok: false, error: "Database unavailable." });
+  }
+
+  try {
+    const result = await buildAndSendWeeklyDigest();
+    if (!result.ok) {
+      return res.status(result.notConfigured ? 500 : 502).json({
+        ok: false,
+        error: result.error || "Unable to send test digest.",
+      });
+    }
+    return res.status(200).json({ ok: true, stats: result.stats });
+  } catch (err) {
+    console.error("[Admin Test Digest] Error:", err.message);
+    return res.status(500).json({ ok: false, error: "Failed to send test digest." });
   }
 });
 

@@ -537,6 +537,7 @@
           subject: fields[2].input.value.trim(),
           message: fields[3].input.value.trim(),
           website: honeypotInput ? honeypotInput.value : "",
+          source: window.__portfolioAttribution?.getSourceLabel?.() || "",
         };
 
         const response = await fetch("/api/contact", {

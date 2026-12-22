@@ -1,4 +1,8 @@
 const jwt = require("jsonwebtoken");
+const mongoose = require("mongoose");
+const AdminSecurityState = require("../models/AdminSecurityState");
+const AdminSession = require("../models/AdminSession");
+const { ensureDatabaseConnected } = require("../utils/db");
 
 const ADMIN_COOKIE_NAME = "ss_admin_token";
 
@@ -98,7 +102,7 @@ function requireSameOriginCsrf(req, res, next) {
   return next();
 }
 
-function requireAdminAuth(req, res, next) {
+async function requireAdminAuth(req, res, next) {
   applyAdminSecurityHeaders(res);
 
   const cfg = getAdminConfig();
@@ -127,7 +131,34 @@ function requireAdminAuth(req, res, next) {
         error: "Unauthorized.",
       });
     }
-    req.admin = { email: payload.email };
+
+    const dbReady = mongoose.connection.readyState === 1 || (await ensureDatabaseConnected());
+    if (dbReady) {
+      const secState = await AdminSecurityState.findOne({ key: "singleton" }).lean();
+      const currentTv = secState?.tokenVersion || 1;
+      const tokenTv = Number.isFinite(Number(payload.tv)) ? Number(payload.tv) : 1;
+      if (tokenTv < currentTv) {
+        return res.status(401).json({ ok: false, error: "Unauthorized." });
+      }
+
+      if (payload.jti) {
+        const activeSession = await AdminSession.findOne({ jti: payload.jti }).lean();
+        if (!activeSession) {
+          return res.status(401).json({ ok: false, error: "Unauthorized." });
+        }
+        if (Date.now() - new Date(activeSession.lastSeenAt).getTime() > 60000) {
+          AdminSession.updateOne({ jti: payload.jti }, { $set: { lastSeenAt: new Date() } }).catch(
+            () => {}
+          );
+        }
+      }
+    }
+
+    req.admin = {
+      email: payload.email,
+      jti: payload.jti || "",
+      tv: Number.isFinite(Number(payload.tv)) ? Number(payload.tv) : 1,
+    };
     return next();
   } catch (_) {
     return res.status(401).json({

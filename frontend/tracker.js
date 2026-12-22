@@ -1,7 +1,10 @@
 (() => {
   const EXCLUDE_KEY = "portfolio_exclude_analytics";
+  const FIRST_UTM_KEY = "portfolio_first_utm";
   const TRACK_ENDPOINT = "/api/analytics/track";
   const HEARTBEAT_MS = 60000;
+  const WHATSAPP_NUMBER = "917814947110";
+  const SECTION_IDS = ["home", "about", "skills", "projects", "journey", "certifications", "contact"];
 
   if (window.location.pathname.startsWith("/studio-analytics")) {
     return;
@@ -17,7 +20,7 @@
 
   if (
     navigator.webdriver ||
-    /bot|crawler|spider|headless|puppeteer|playwright|lighthouse/i.test(navigator.userAgent || "")
+    /bot|crawler|spider|headless|puppeteer|playwright|lighthouse|pagespeed/i.test(navigator.userAgent || "")
   ) {
     return;
   }
@@ -42,17 +45,50 @@
     }
   }
 
-  function getUtmParams() {
+  function getFirstTouchUtms() {
+    let urlUtms = { utmSource: "", utmMedium: "", utmCampaign: "" };
     try {
       const params = new URLSearchParams(window.location.search);
-      return {
-        utmSource: (params.get("utm_source") || "").slice(0, 80),
-        utmMedium: (params.get("utm_medium") || "").slice(0, 80),
-        utmCampaign: (params.get("utm_campaign") || "").slice(0, 80),
+      urlUtms = {
+        utmSource: (params.get("utm_source") || "").trim().slice(0, 80),
+        utmMedium: (params.get("utm_medium") || "").trim().slice(0, 80),
+        utmCampaign: (params.get("utm_campaign") || "").trim().slice(0, 80),
       };
     } catch (_) {
-      return { utmSource: "", utmMedium: "", utmCampaign: "" };
+      // Ignore query parse error
     }
+
+    try {
+      const savedRaw = sessionStorage.getItem(FIRST_UTM_KEY);
+      if (savedRaw) {
+        const saved = JSON.parse(savedRaw);
+        if (saved && (saved.utmSource || saved.utmMedium || saved.utmCampaign)) {
+          return {
+            utmSource: String(saved.utmSource || "").slice(0, 80),
+            utmMedium: String(saved.utmMedium || "").slice(0, 80),
+            utmCampaign: String(saved.utmCampaign || "").slice(0, 80),
+          };
+        }
+      }
+      if (urlUtms.utmSource || urlUtms.utmMedium || urlUtms.utmCampaign) {
+        sessionStorage.setItem(FIRST_UTM_KEY, JSON.stringify(urlUtms));
+      }
+    } catch (_) {
+      // Ignore storage error
+    }
+    return urlUtms;
+  }
+
+  function formatSourceLabel(raw) {
+    const clean = String(raw || "").trim();
+    if (!clean) return "";
+    const lower = clean.toLowerCase();
+    if (lower === "linkedin") return "LinkedIn";
+    if (lower === "github") return "GitHub";
+    if (lower === "instagram") return "Instagram";
+    if (lower === "resume") return "Resume";
+    if (lower === "google") return "Google";
+    return clean.charAt(0).toUpperCase() + clean.slice(1);
   }
 
   function getCurrentPath() {
@@ -62,7 +98,37 @@
   }
 
   const sessionId = getDailySessionId();
-  const utms = getUtmParams();
+  const utms = getFirstTouchUtms();
+
+  window.__portfolioAttribution = {
+    utms,
+    getSourceLabel() {
+      if (utms.utmSource) {
+        return utms.utmCampaign
+          ? `${formatSourceLabel(utms.utmSource)} (${utms.utmCampaign})`
+          : formatSourceLabel(utms.utmSource);
+      }
+      if (document.referrer) {
+        try {
+          return new URL(document.referrer).hostname;
+        } catch (_) {
+          return "";
+        }
+      }
+      return "Direct";
+    },
+  };
+
+  function updateSmartWhatsappLinks() {
+    const viaName = formatSourceLabel(utms.utmSource);
+    const text = viaName
+      ? `Hi Sukirat! I visited your portfolio (via ${viaName}) and would like to discuss a project.`
+      : "Hi Sukirat! I visited your portfolio and would like to discuss a project.";
+    const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+    document.querySelectorAll('a[href*="wa.me/"]').forEach((link) => {
+      link.setAttribute("href", waUrl);
+    });
+  }
 
   function sendEvent(eventType, extra = {}, preferBeacon = false) {
     try {
@@ -81,6 +147,10 @@
       utmCampaign: utms.utmCampaign,
       projectName: extra.projectName || "",
       clickTarget: extra.clickTarget || "",
+      sectionId: extra.sectionId || "",
+      scrollMilestone: extra.scrollMilestone,
+      dwellMs: extra.dwellMs,
+      lcpMs: extra.lcpMs,
     });
 
     if (preferBeacon && typeof navigator.sendBeacon === "function") {
@@ -133,17 +203,88 @@
     }
     if (href.includes("Sukirat_Singh_Full_Stack_CV.pdf")) {
       return {
-        eventType: "cv_click",
+        eventType: "resume_download",
         clickTarget: anchor.hasAttribute("download") ? "cv_download" : "cv_view",
       };
     }
     return null;
   }
 
-  // Initial pageview
+  // Adapt WhatsApp pre-filled links & fire initial pageview
+  updateSmartWhatsappLinks();
   sendEvent("pageview");
 
-  // Track navigation clicks within sections & external CTA/project clicks
+  // Scroll depth milestones (once per session per milestone)
+  const sentScrollMilestones = new Set();
+  function checkScrollMilestones() {
+    const doc = document.documentElement;
+    const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
+    const pct = Math.min(100, Math.round((window.scrollY / maxScroll) * 100));
+    for (const milestone of [25, 50, 75, 100]) {
+      if (pct >= milestone && !sentScrollMilestones.has(milestone)) {
+        sentScrollMilestones.add(milestone);
+        sendEvent("scroll_depth", { scrollMilestone: milestone });
+      }
+    }
+  }
+  window.addEventListener("scroll", checkScrollMilestones, { passive: true });
+
+  // Section visibility & approximate dwell time via IntersectionObserver
+  const seenSections = new Set();
+  const activeSectionStarts = new Map();
+
+  function flushSectionDwell(sectionId) {
+    const started = activeSectionStarts.get(sectionId);
+    if (!started) return;
+    activeSectionStarts.delete(sectionId);
+    const dwellMs = Math.round(Date.now() - started);
+    if (dwellMs >= 1000) {
+      sendEvent("section_dwell", { sectionId, dwellMs: Math.min(3600000, dwellMs), path: `/#${sectionId}` }, true);
+    }
+  }
+
+  if (typeof IntersectionObserver === "function") {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const secId = entry.target?.id;
+          if (!secId) continue;
+          if (entry.isIntersecting) {
+            if (!seenSections.has(secId)) {
+              seenSections.add(secId);
+              sendEvent("section_view", { sectionId: secId, path: `/#${secId}` });
+            }
+            if (!activeSectionStarts.has(secId)) {
+              activeSectionStarts.set(secId, Date.now());
+            }
+          } else {
+            flushSectionDwell(secId);
+          }
+        }
+      },
+      { threshold: 0.35 }
+    );
+
+    SECTION_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+  }
+
+  // Track contact form start (first focus) & submission
+  let formStartedSent = false;
+  const contactForm = document.getElementById("contact-form");
+  contactForm?.addEventListener("focusin", () => {
+    if (formStartedSent) return;
+    formStartedSent = true;
+    sendEvent("form_start", { sectionId: "contact", path: "/#contact" });
+  });
+
+  window.addEventListener("portfolio:contact-submitted", () => {
+    sendEvent("form_submit", { clickTarget: "contact_form", sectionId: "contact", path: "/#contact" }, true);
+  });
+
+  // Track outbound project, WhatsApp, CV, and nav anchor clicks
   document.addEventListener("click", (event) => {
     const anchor = event.target?.closest?.("a");
     if (!anchor) return;
@@ -161,9 +302,40 @@
     }
   });
 
-  window.addEventListener("portfolio:contact-submitted", () => {
-    sendEvent("contact_submit", { clickTarget: "contact_form", path: "/#contact" }, true);
+  // Feature-guarded Largest Contentful Paint (LCP)
+  let latestLcpMs = 0;
+  let lcpSent = false;
+  if (typeof PerformanceObserver === "function") {
+    try {
+      const po = new PerformanceObserver((list) => {
+        const entries = list.getEntries();
+        const last = entries[entries.length - 1];
+        if (last && Number.isFinite(last.startTime) && last.startTime > 0) {
+          latestLcpMs = Math.round(last.startTime);
+        }
+      });
+      po.observe({ type: "largest-contentful-paint", buffered: true });
+    } catch (_) {
+      // Browser does not support LCP entry type
+    }
+  }
+
+  function flushExitTelemetry() {
+    for (const secId of Array.from(activeSectionStarts.keys())) {
+      flushSectionDwell(secId);
+    }
+    if (!lcpSent && latestLcpMs > 0) {
+      lcpSent = true;
+      sendEvent("lcp_metric", { lcpMs: latestLcpMs }, true);
+    }
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      flushExitTelemetry();
+    }
   });
+  window.addEventListener("pagehide", flushExitTelemetry);
 
   // Periodic heartbeat while tab is visible for Live Visitors
   setInterval(() => {
@@ -172,4 +344,3 @@
     }
   }, HEARTBEAT_MS);
 })();
-

@@ -1,4 +1,3 @@
-const crypto = require("crypto");
 const express = require("express");
 const rateLimit = require("express-rate-limit");
 
@@ -6,6 +5,7 @@ const AnalyticsEvent = require("../models/AnalyticsEvent");
 const AnalyticsSession = require("../models/AnalyticsSession");
 const { ensureDatabaseConnected } = require("../utils/db");
 const { createDailyVisitorHash } = require("../utils/ipHash");
+const { parseUserAgent } = require("../utils/userAgent");
 const { getAllowedHosts, extractUrlHost } = require("../middleware/adminAuth");
 
 const router = express.Router();
@@ -17,9 +17,40 @@ const ALLOWED_EVENTS = new Set([
   "whatsapp_click",
   "contact_submit",
   "cv_click",
+  "scroll_depth",
+  "section_view",
+  "section_dwell",
+  "form_start",
+  "form_submit",
+  "resume_download",
+  "lcp_metric",
+]);
+
+const DEDUPED_EVENTS = new Set([
+  "project_click",
+  "whatsapp_click",
+  "contact_submit",
+  "cv_click",
+  "scroll_depth",
+  "section_view",
+  "form_start",
+  "form_submit",
+  "resume_download",
+  "lcp_metric",
 ]);
 
 const ALLOWED_PROJECTS = new Set(["", "LifeDrop", "Rudra Dance School", "Sodhi Growth Hub"]);
+const ALLOWED_SECTIONS = new Set([
+  "",
+  "home",
+  "about",
+  "skills",
+  "projects",
+  "journey",
+  "certifications",
+  "contact",
+]);
+const ALLOWED_SCROLL_MILESTONES = new Set([25, 50, 75, 100]);
 
 const ALLOWED_CLICK_TARGETS = new Set([
   "",
@@ -33,11 +64,11 @@ const ALLOWED_CLICK_TARGETS = new Set([
 ]);
 
 const BOT_UA_PATTERN =
-  /bot|crawler|spider|slurp|bingpreview|facebookexternalhit|whatsapp|telegrambot|discordbot|linkedinbot|twitterbot|headlesschrome|puppeteer|playwright|lighthouse|pagespeed|pingdom|uptime/i;
+  /bot|crawler|spider|slurp|bingpreview|facebookexternalhit|whatsapp|telegrambot|discordbot|linkedinbot|twitterbot|headlesschrome|puppeteer|playwright|lighthouse|pagespeed|pingdom|uptime|vercel-screenshot|curl\/|wget\/|python-requests/i;
 
 const trackLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 120,
+  max: 160,
   standardHeaders: true,
   legacyHeaders: false,
   handler: (_req, res) => {
@@ -74,42 +105,15 @@ function extractLocation(req) {
     label = city;
   } else if (country) {
     label = country;
+  } else if (/localhost|127\.0\.0\.1/.test(String(req.headers.host || ""))) {
+    label = "Local";
   }
 
   return {
-    city: city || "Unknown",
+    city: city || (label === "Local" ? "Local" : "Unknown"),
     region,
     country,
     label,
-  };
-}
-
-function parseUserAgent(uaRaw) {
-  const ua = typeof uaRaw === "string" ? uaRaw : "";
-
-  let browser = "Other";
-  if (/Edg\//i.test(ua)) browser = "Edge";
-  else if (/OPR\/|Opera/i.test(ua)) browser = "Opera";
-  else if (/Chrome\/|CriOS\//i.test(ua) && !/Edg\//i.test(ua)) browser = "Chrome";
-  else if (/Firefox\/|FxiOS\//i.test(ua)) browser = "Firefox";
-  else if (/Safari\//i.test(ua) && !/Chrome\/|CriOS\//i.test(ua)) browser = "Safari";
-
-  let os = "Other";
-  if (/Windows NT/i.test(ua)) os = "Windows";
-  else if (/Android/i.test(ua)) os = "Android";
-  else if (/iPhone|iPad|iPod/i.test(ua)) os = "iOS";
-  else if (/Mac OS X|Macintosh/i.test(ua)) os = "macOS";
-  else if (/Linux/i.test(ua)) os = "Linux";
-
-  let deviceType = "Desktop";
-  if (/iPad|Tablet/i.test(ua)) deviceType = "Tablet";
-  else if (/Mobi|Android|iPhone|iPod/i.test(ua)) deviceType = "Mobile";
-
-  return {
-    browser,
-    os,
-    deviceType,
-    label: `${browser} · ${os}`,
   };
 }
 
@@ -138,7 +142,6 @@ function classifyReferrer(referrerRaw, utmSource) {
 }
 
 router.post("/track", trackLimiter, async (req, res) => {
-  // Validate Origin / Referer against allowed portfolio domains
   const allowedHosts = getAllowedHosts(req);
   const originHost = extractUrlHost(req.headers.origin);
   const refererHost = extractUrlHost(req.headers.referer);
@@ -179,6 +182,38 @@ router.post("/track", trackLimiter, async (req, res) => {
     return res.status(400).json({ ok: false, error: "Invalid clickTarget." });
   }
 
+  const sectionId = sanitizeText(body.sectionId, 40);
+  if (!ALLOWED_SECTIONS.has(sectionId)) {
+    return res.status(400).json({ ok: false, error: "Invalid sectionId." });
+  }
+
+  let scrollMilestone = null;
+  if (eventType === "scroll_depth") {
+    const parsed = Number(body.scrollMilestone);
+    if (!ALLOWED_SCROLL_MILESTONES.has(parsed)) {
+      return res.status(400).json({ ok: false, error: "Invalid scrollMilestone." });
+    }
+    scrollMilestone = parsed;
+  }
+
+  let dwellMs = null;
+  if (eventType === "section_dwell") {
+    const parsed = Math.round(Number(body.dwellMs));
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      return res.status(200).json({ ok: true, ignored: true });
+    }
+    dwellMs = Math.min(3600000, parsed);
+  }
+
+  let lcpMs = null;
+  if (eventType === "lcp_metric") {
+    const parsed = Math.round(Number(body.lcpMs));
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      return res.status(200).json({ ok: true, ignored: true });
+    }
+    lcpMs = Math.min(120000, parsed);
+  }
+
   const utmSource = sanitizeText(body.utmSource, 80);
   const utmMedium = sanitizeText(body.utmMedium, 80);
   const utmCampaign = sanitizeText(body.utmCampaign, 80);
@@ -196,7 +231,6 @@ router.post("/track", trackLimiter, async (req, res) => {
   const now = new Date();
 
   try {
-    // Upsert active session for live visitors tracking
     await AnalyticsSession.findOneAndUpdate(
       { sessionId },
       {
@@ -218,6 +252,25 @@ router.post("/track", trackLimiter, async (req, res) => {
     );
 
     if (eventType !== "heartbeat") {
+      if (DEDUPED_EVENTS.has(eventType)) {
+        const thirtyMinAgo = new Date(now.getTime() - 30 * 60 * 1000);
+        const dup = await AnalyticsEvent.findOne({
+          sessionId,
+          eventType,
+          projectName,
+          clickTarget,
+          sectionId,
+          scrollMilestone,
+          createdAt: { $gte: thirtyMinAgo },
+        })
+          .select("_id")
+          .lean();
+
+        if (dup) {
+          return res.status(200).json({ ok: true, deduplicated: true });
+        }
+      }
+
       await AnalyticsEvent.create({
         eventType,
         sessionId,
@@ -230,6 +283,10 @@ router.post("/track", trackLimiter, async (req, res) => {
         utmCampaign,
         projectName,
         clickTarget,
+        scrollMilestone,
+        sectionId,
+        dwellMs,
+        lcpMs,
         location,
         device,
         createdAt: now,
@@ -244,4 +301,3 @@ router.post("/track", trackLimiter, async (req, res) => {
 });
 
 module.exports = router;
-

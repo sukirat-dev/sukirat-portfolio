@@ -1,0 +1,12 @@
+warning: in the working copy of '.env.example', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git a/.env.example b/.env.example[m
+[1mindex 11c25e5..34acbcc 100644[m
+[1m--- a/.env.example[m
+[1m+++ b/.env.example[m
+[36m@@ -21,3 +21,6 @@[m [mRESEND_API_KEY=re_replace_with_your_resend_api_key[m
+ OTP_FROM_EMAIL=Sukirat Studio <onboarding@resend.dev>[m
+ ADMIN_OTP_ENABLED=true[m
+ [m
+[32m+[m[32mLEAD_EMAIL_REPLIES_ENABLED=false[m
+[32m+[m[32mCRON_SECRET=replace_with_random_32_byte_hex[m
+[32m+[m

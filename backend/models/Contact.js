@@ -40,6 +40,28 @@ const contactSchema = new mongoose.Schema(
       default: false,
       index: true,
     },
+    status: {
+      type: String,
+      enum: ["new", "replied", "in_discussion", "closed"],
+      default: "new",
+      index: true,
+    },
+    notes: {
+      type: String,
+      default: "",
+      trim: true,
+      maxlength: 2000,
+    },
+    source: {
+      type: String,
+      default: "",
+      trim: true,
+      maxlength: 160,
+    },
+    repliedAt: {
+      type: Date,
+      default: null,
+    },
     smsNotification: {
       status: {
         type: String,

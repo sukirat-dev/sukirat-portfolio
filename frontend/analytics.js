@@ -50,8 +50,32 @@
   let activeTab = "overview";
   let currentRange = "30d";
   let currentQuery = "";
+  let currentLeadStatus = "";
+  let currentAuditFilter = "";
   let liveRefreshTimer = null;
   let searchDebounceTimer = null;
+
+  let cachedOverviewData = null;
+  let cachedLiveData = null;
+  let cachedProjectsData = null;
+  let cachedReferrersData = null;
+  let cachedLeadsData = null;
+  let cachedFunnelData = null;
+  let cachedUptimeData = null;
+  let cachedSecurityData = null;
+
+  const TAB_TITLES = {
+    overview: { crumb: "Overview", accent: "ANALYTICS" },
+    live: { crumb: "Live Visitors", accent: "LIVE TRAFFIC" },
+    funnel: { crumb: "Funnel & Speed", accent: "FUNNEL & LCP" },
+    projects: { crumb: "Projects", accent: "PROJECTS" },
+    referrers: { crumb: "Referrers", accent: "REFERRERS" },
+    utm: { crumb: "UTM Builder", accent: "UTM BUILDER" },
+    leads: { crumb: "Leads", accent: "LEADS CRM" },
+    uptime: { crumb: "Uptime", accent: "SITE UPTIME" },
+    security: { crumb: "Security", accent: "SECURITY" },
+    settings: { crumb: "Settings", accent: "SETTINGS" },
+  };
 
   let otpChallengeId = "";
   let otpExpiresAtMs = 0;
@@ -118,8 +142,14 @@
     requestAnimationFrame(frame);
   }
 
-  function setKpiPill(el, change) {
+  function setKpiPill(el, change, isNewPeriod = false) {
     if (!el) return;
+    if (isNewPeriod) {
+      el.textContent = "New";
+      el.classList.add("is-new");
+      return;
+    }
+    el.classList.remove("is-new");
     if (change === null || change === undefined) {
       el.textContent = "All time";
       return;
@@ -877,7 +907,15 @@
     });
   }
 
-  function showDashboard(adminEmail) {
+  function updateSidebarLeadsBadge(count) {
+    const badge = document.getElementById("sidebar-leads-badge");
+    if (!badge) return;
+    const n = Number(count) || 0;
+    badge.textContent = String(n);
+    badge.classList.toggle("is-hidden", n <= 0);
+  }
+
+  function showDashboard(adminEmail, unreadLeadsCount = 0) {
     liquidEngine.stop();
     resetOtpState();
     bootScreen.classList.add("is-hidden");
@@ -886,6 +924,7 @@
 
     const emailEl = document.getElementById("settings-admin-email");
     if (emailEl) emailEl.textContent = adminEmail || "Admin";
+    updateSidebarLeadsBadge(unreadLeadsCount);
     syncExcludeToggle();
     loadActiveTab();
   }
@@ -1197,12 +1236,70 @@
     }
   }
 
+  function sanitizeCsvCell(val) {
+    const str = String(val ?? "").replace(/\r?\n/g, " ");
+    const neutralized = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+    return `"${neutralized.replace(/"/g, '""')}"`;
+  }
+
+  function downloadCsvFile(filename, headers, rows) {
+    const lines = [headers.map(sanitizeCsvCell).join(",")];
+    for (const row of rows) {
+      lines.push(row.map(sanitizeCsvCell).join(","));
+    }
+    const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  async function copyText(text, btnEl, originalText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      if (btnEl) {
+        btnEl.textContent = "Copied!";
+        setTimeout(() => {
+          if (btnEl.isConnected) btnEl.textContent = originalText;
+        }, 1800);
+      }
+    } catch (_) {
+      // Fallback for non-secure contexts
+    }
+  }
+
+  function renderCompactEmptyState(container, message, actionLabel, onAction) {
+    clearEl(container);
+    const box = document.createElement("div");
+    box.className = "compact-row";
+    const span = document.createElement("span");
+    span.className = "cell-muted";
+    span.textContent = message;
+    box.appendChild(span);
+
+    if (actionLabel && typeof onAction === "function") {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "subtle-btn";
+      btn.textContent = actionLabel;
+      btn.addEventListener("click", onAction);
+      box.appendChild(btn);
+    }
+    container.appendChild(box);
+  }
+
   async function loadOverviewTab() {
     const params = new URLSearchParams({ range: currentRange });
     if (currentQuery) params.set("q", currentQuery);
     const data = await apiFetch(`/api/admin/overview?${params.toString()}`);
+    cachedOverviewData = data;
 
     onlineCountText.textContent = `${data.onlineCount || 0} online`;
+    updateSidebarLeadsBadge(data.unreadLeadsCount || 0);
     pageMeta.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
 
     animateCounter(document.getElementById("kpi-total"), data.kpis.totalVisitors);
@@ -1210,10 +1307,10 @@
     animateCounter(document.getElementById("kpi-projects"), data.kpis.projectClicks);
     animateCounter(document.getElementById("kpi-leads"), data.kpis.contactAndWhatsapp);
 
-    setKpiPill(document.getElementById("kpi-total-change"), data.kpis.changes.totalVisitors);
-    setKpiPill(document.getElementById("kpi-unique-change"), data.kpis.changes.uniqueVisitors);
-    setKpiPill(document.getElementById("kpi-projects-change"), data.kpis.changes.projectClicks);
-    setKpiPill(document.getElementById("kpi-leads-change"), data.kpis.changes.contactAndWhatsapp);
+    setKpiPill(document.getElementById("kpi-total-change"), data.kpis.changes.totalVisitors, data.kpis.isNew?.totalVisitors);
+    setKpiPill(document.getElementById("kpi-unique-change"), data.kpis.changes.uniqueVisitors, data.kpis.isNew?.uniqueVisitors);
+    setKpiPill(document.getElementById("kpi-projects-change"), data.kpis.changes.projectClicks, data.kpis.isNew?.projectClicks);
+    setKpiPill(document.getElementById("kpi-leads-change"), data.kpis.changes.contactAndWhatsapp, data.kpis.isNew?.contactAndWhatsapp);
 
     renderAreaChart(data.series);
     renderBars(
@@ -1222,25 +1319,99 @@
       "",
       true
     );
-    renderRecentVisitors(data.recentVisitors);
-    renderBars(
-      document.getElementById("clicks-bars"),
-      data.clicksBreakdown.map((c) => ({ label: c.label, count: c.count })),
-      "clicks",
-      false
-    );
+
+    const activityEl = document.getElementById("overview-recent-activity");
+    if (activityEl) {
+      if (!data.recentActivity || data.recentActivity.length === 0) {
+        renderCompactEmptyState(activityEl, "No visitor interactions yet", "Copy Portfolio URL", (e) =>
+          copyText("https://sukirat-portfolio.vercel.app/", e.currentTarget, "Copy Portfolio URL")
+        );
+      } else {
+        clearEl(activityEl);
+        data.recentActivity.slice(0, 5).forEach((item) => {
+          const row = document.createElement("div");
+          row.className = "compact-row";
+          const main = document.createElement("div");
+          main.className = "compact-row-main";
+          const title = document.createElement("span");
+          title.className = "compact-row-title";
+          title.textContent = item.actionText;
+          const sub = document.createElement("span");
+          sub.className = "compact-row-sub";
+          sub.textContent = `${item.location} · ${item.deviceType}`;
+          main.append(title, sub);
+          const meta = document.createElement("span");
+          meta.className = "compact-row-meta";
+          meta.textContent = formatRelativeTime(item.createdAt);
+          row.append(main, meta);
+          activityEl.appendChild(row);
+        });
+      }
+    }
+
+    const healthEl = document.getElementById("overview-projects-health");
+    if (healthEl) {
+      clearEl(healthEl);
+      (data.projectsHealth || []).forEach((proj) => {
+        const row = document.createElement("div");
+        row.className = "compact-row";
+        const main = document.createElement("div");
+        main.className = "compact-row-main";
+        const title = document.createElement("span");
+        title.className = "compact-row-title";
+        title.textContent = proj.name;
+        const sub = document.createElement("span");
+        sub.className = "compact-row-sub";
+        sub.textContent = `${proj.clicks} clicks${proj.latencyMs ? ` · ${proj.latencyMs}ms` : ""}`;
+        main.append(title, sub);
+
+        const badge = document.createElement("span");
+        badge.className =
+          proj.status === "up"
+            ? "status-badge is-up"
+            : proj.status === "slow"
+              ? "status-badge is-slow"
+              : proj.status === "down"
+                ? "status-badge is-down"
+                : "status-badge is-read";
+        badge.textContent =
+          proj.status === "up"
+            ? "Online"
+            : proj.status === "slow"
+              ? "Slow"
+              : proj.status === "down"
+                ? "Down"
+                : "Ready";
+        row.append(main, badge);
+        healthEl.appendChild(row);
+      });
+    }
   }
 
   async function loadLiveTab() {
     const params = new URLSearchParams();
     if (currentQuery) params.set("q", currentQuery);
     const data = await apiFetch(`/api/admin/live?${params.toString()}`);
+    cachedLiveData = data;
     onlineCountText.textContent = `${data.onlineCount || 0} online`;
+
+    const sessions = data.sessions || [];
+    document.getElementById("live-kpi-count").textContent = String(sessions.length);
+
+    const mobileCount = sessions.filter((s) => s.deviceType === "Mobile").length;
+    const desktopCount = sessions.length - mobileCount;
+    document.getElementById("live-kpi-devices").textContent =
+      sessions.length > 0 ? `${desktopCount}D / ${mobileCount}M` : "—";
+
+    const srcCounts = new Map();
+    sessions.forEach((s) => srcCounts.set(s.source || "Direct", (srcCounts.get(s.source || "Direct") || 0) + 1));
+    const topLiveSource = Array.from(srcCounts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || "—";
+    document.getElementById("live-kpi-source").textContent = topLiveSource;
 
     const tbody = document.getElementById("live-visitors-body");
     clearEl(tbody);
 
-    if (!data.sessions || data.sessions.length === 0) {
+    if (sessions.length === 0) {
       const tr = document.createElement("tr");
       const td = document.createElement("td");
       td.colSpan = 5;
@@ -1248,37 +1419,145 @@
       td.textContent = "No active visitors in the last 5 minutes";
       tr.appendChild(td);
       tbody.appendChild(tr);
-      return;
+    } else {
+      for (const s of sessions) {
+        const tr = document.createElement("tr");
+        const tdLoc = document.createElement("td");
+        tdLoc.textContent = s.location || "Unknown";
+        const tdSrc = document.createElement("td");
+        tdSrc.textContent = s.source || "Direct";
+        const tdDev = document.createElement("td");
+        tdDev.className = "cell-muted";
+        tdDev.textContent = s.device || "Other";
+        const tdPath = document.createElement("td");
+        tdPath.className = "cell-muted";
+        tdPath.textContent = s.path || "/";
+        const tdPing = document.createElement("td");
+        tdPing.className = "col-right cell-muted";
+        tdPing.textContent = formatRelativeTime(s.lastSeenAt);
+        tr.append(tdLoc, tdSrc, tdDev, tdPath, tdPing);
+        tbody.appendChild(tr);
+      }
     }
 
-    for (const s of data.sessions) {
+    const timelineEl = document.getElementById("live-timeline-list");
+    if (timelineEl) {
+      const events = data.timeline || [];
+      if (events.length === 0) {
+        renderCompactEmptyState(timelineEl, "No events in the last hour", "Copy Portfolio URL", (e) =>
+          copyText("https://sukirat-portfolio.vercel.app/", e.currentTarget, "Copy Portfolio URL")
+        );
+      } else {
+        clearEl(timelineEl);
+        events.slice(0, 10).forEach((ev) => {
+          const row = document.createElement("div");
+          row.className = "compact-row";
+          const main = document.createElement("div");
+          main.className = "compact-row-main";
+          const title = document.createElement("span");
+          title.className = "compact-row-title";
+          title.textContent = ev.actionText;
+          const sub = document.createElement("span");
+          sub.className = "compact-row-sub";
+          sub.textContent = `${ev.location} · ${ev.source} · ${ev.device}`;
+          main.append(title, sub);
+          const meta = document.createElement("span");
+          meta.className = "compact-row-meta";
+          meta.textContent = formatRelativeTime(ev.createdAt);
+          row.append(main, meta);
+          timelineEl.appendChild(row);
+        });
+      }
+    }
+  }
+
+  async function loadFunnelTab() {
+    const data = await apiFetch(`/api/admin/funnel?range=${encodeURIComponent(currentRange)}`);
+    cachedFunnelData = data;
+
+    renderBars(
+      document.getElementById("funnel-steps-list"),
+      (data.funnel || []).map((f) => ({ label: f.step, count: f.count })),
+      "sessions",
+      false
+    );
+
+    const lcp = data.lcp || {};
+    const pill = document.getElementById("lcp-rating-pill");
+    pill.textContent = lcp.rating || "No data";
+    pill.className =
+      lcp.rating === "Good"
+        ? "status-badge is-up"
+        : lcp.rating === "Needs Improvement"
+          ? "status-badge is-slow"
+          : lcp.rating === "Poor"
+            ? "status-badge is-down"
+            : "status-badge is-read";
+
+    document.getElementById("lcp-p75").textContent = lcp.p75Ms ? `${lcp.p75Ms}ms` : "—";
+    document.getElementById("lcp-avg").textContent = lcp.avgMs ? `${lcp.avgMs}ms` : "—";
+    document.getElementById("lcp-samples-meta").textContent = `${lcp.sampleCount || 0} real-visitor LCP samples`;
+    document.getElementById("resume-downloads-count").textContent = String(data.resume?.downloads || 0);
+    document.getElementById("resume-views-count").textContent = String(data.resume?.views || 0);
+
+    renderBars(
+      document.getElementById("scroll-depth-bars"),
+      (data.scrollDepth || []).map((s) => ({
+        label: `Reached ${s.milestone}% Depth`,
+        count: s.count,
+        percentage: s.rate,
+      })),
+      "",
+      true
+    );
+
+    const dwellBody = document.getElementById("section-dwell-body");
+    clearEl(dwellBody);
+    (data.sectionStats || []).forEach((sec) => {
       const tr = document.createElement("tr");
+      const tdSec = document.createElement("td");
+      tdSec.textContent = `#${sec.sectionId}`;
+      const tdViews = document.createElement("td");
+      tdViews.className = "col-right";
+      tdViews.textContent = String(sec.views);
+      const tdDwell = document.createElement("td");
+      tdDwell.className = "col-right cell-muted";
+      tdDwell.textContent = sec.avgDwellSec ? `${sec.avgDwellSec}s` : "—";
+      tr.append(tdSec, tdViews, tdDwell);
+      dwellBody.appendChild(tr);
+    });
 
-      const tdLoc = document.createElement("td");
-      tdLoc.textContent = s.location || "Unknown";
+    const devCombined = [...(data.devices || []), ...(data.browsers || []).slice(0, 4)];
+    renderBars(document.getElementById("funnel-devices-bars"), devCombined, "views", false);
+    renderBars(document.getElementById("funnel-os-bars"), data.oses || [], "views", false);
 
-      const tdSrc = document.createElement("td");
-      tdSrc.textContent = s.source || "Direct";
-
-      const tdDev = document.createElement("td");
-      tdDev.className = "cell-muted";
-      tdDev.textContent = s.device || "Other";
-
-      const tdPath = document.createElement("td");
-      tdPath.className = "cell-muted";
-      tdPath.textContent = s.path || "/";
-
-      const tdPing = document.createElement("td");
-      tdPing.className = "col-right cell-muted";
-      tdPing.textContent = formatRelativeTime(s.lastSeenAt);
-
-      tr.append(tdLoc, tdSrc, tdDev, tdPath, tdPing);
-      tbody.appendChild(tr);
+    const locBody = document.getElementById("funnel-locations-body");
+    clearEl(locBody);
+    if (!data.locations || data.locations.length === 0) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 2;
+      td.className = "table-empty";
+      td.textContent = "No location data yet";
+      tr.appendChild(td);
+      locBody.appendChild(tr);
+    } else {
+      data.locations.forEach((loc) => {
+        const tr = document.createElement("tr");
+        const tdL = document.createElement("td");
+        tdL.textContent = loc.label || "Unknown";
+        const tdV = document.createElement("td");
+        tdV.className = "col-right";
+        tdV.textContent = String(loc.views || 0);
+        tr.append(tdL, tdV);
+        locBody.appendChild(tr);
+      });
     }
   }
 
   async function loadProjectsTab() {
     const data = await apiFetch(`/api/admin/projects?range=${encodeURIComponent(currentRange)}`);
+    cachedProjectsData = data;
     const grid = document.getElementById("projects-breakdown-grid");
     clearEl(grid);
 
@@ -1297,8 +1576,32 @@
       const total = document.createElement("span");
       total.className = "project-stat-total";
       total.textContent = String(proj.total);
-
       head.append(title, total);
+
+      const metaRow = document.createElement("div");
+      metaRow.className = "compact-row";
+      const shareText = document.createElement("span");
+      shareText.className = "compact-row-sub";
+      shareText.textContent = `Share: ${proj.conversionShare || 0}% · Last: ${
+        proj.lastClickedAt ? formatRelativeTime(proj.lastClickedAt) : "Never"
+      }`;
+      const uptimeBtn = document.createElement("button");
+      uptimeBtn.type = "button";
+      uptimeBtn.className =
+        proj.uptimeStatus === "up"
+          ? "status-badge is-up"
+          : proj.uptimeStatus === "down"
+            ? "status-badge is-down"
+            : "status-badge is-read";
+      uptimeBtn.textContent =
+        proj.uptimeStatus === "up"
+          ? `Online · ${proj.latencyMs}ms`
+          : proj.uptimeStatus === "down"
+            ? "Down"
+            : "Check Uptime";
+      uptimeBtn.style.cursor = "pointer";
+      uptimeBtn.addEventListener("click", () => switchTab("uptime"));
+      metaRow.append(shareText, uptimeBtn);
 
       const split = document.createElement("div");
       split.className = "project-split";
@@ -1324,7 +1627,7 @@
       ghBox.append(ghLbl, ghNum);
 
       split.append(demoBox, ghBox);
-      card.append(head, split);
+      card.append(head, metaRow, split);
       grid.appendChild(card);
     });
 
@@ -1347,6 +1650,46 @@
     const params = new URLSearchParams({ range: currentRange });
     if (currentQuery) params.set("q", currentQuery);
     const data = await apiFetch(`/api/admin/referrers?${params.toString()}`);
+    cachedReferrersData = data;
+
+    renderBars(
+      document.getElementById("ref-sources-bars"),
+      (data.topReferrers || []).map((r) => ({ label: r.source, count: r.count, percentage: r.percentage })),
+      "",
+      true
+    );
+
+    renderBars(document.getElementById("ref-channels-bars"), data.channelGroups || [], "visits", false);
+    const socialPrompt = document.getElementById("ref-social-prompt");
+    if (socialPrompt) {
+      socialPrompt.classList.toggle("is-hidden", Boolean(data.hasSocialTraffic));
+    }
+
+    const utmBody = document.getElementById("utm-campaigns-body");
+    clearEl(utmBody);
+    const campaigns = data.utmCampaigns || [];
+    if (campaigns.length === 0) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 5;
+      td.className = "table-empty";
+      td.textContent = "No UTM campaign visits yet — build tagged links in UTM Builder";
+      tr.appendChild(td);
+      utmBody.appendChild(tr);
+    } else {
+      campaigns.forEach((c) => {
+        const tr = document.createElement("tr");
+        const cells = [c.utmSource || "—", c.utmMedium || "—", c.utmCampaign || "—", String(c.visits || 0), String(c.uniqueVisitors || 0)];
+        cells.forEach((txt, i) => {
+          const td = document.createElement("td");
+          if (i >= 3) td.className = "col-right";
+          else if (i > 0) td.className = "cell-muted";
+          td.textContent = txt;
+          tr.appendChild(td);
+        });
+        utmBody.appendChild(tr);
+      });
+    }
 
     const tbody = document.getElementById("referrers-full-body");
     clearEl(tbody);
@@ -1364,108 +1707,269 @@
 
     for (const r of data.referrers) {
       const tr = document.createElement("tr");
-
-      const tdSrc = document.createElement("td");
-      tdSrc.textContent = r.source || "Direct";
-
-      const tdHost = document.createElement("td");
-      tdHost.className = "cell-muted";
-      tdHost.textContent = r.host || "—";
-
-      const tdUtmS = document.createElement("td");
-      tdUtmS.className = "cell-muted";
-      tdUtmS.textContent = r.utmSource || "—";
-
-      const tdUtmM = document.createElement("td");
-      tdUtmM.className = "cell-muted";
-      tdUtmM.textContent = r.utmMedium || "—";
-
-      const tdUtmC = document.createElement("td");
-      tdUtmC.className = "cell-muted";
-      tdUtmC.textContent = r.utmCampaign || "—";
-
-      const tdViews = document.createElement("td");
-      tdViews.className = "col-right";
-      tdViews.textContent = String(r.views || 0);
-
-      const tdUnique = document.createElement("td");
-      tdUnique.className = "col-right cell-muted";
-      tdUnique.textContent = String(r.uniqueVisitors || 0);
-
-      tr.append(tdSrc, tdHost, tdUtmS, tdUtmM, tdUtmC, tdViews, tdUnique);
+      const vals = [
+        r.source || "Direct",
+        r.host || "—",
+        r.utmSource || "—",
+        r.utmMedium || "—",
+        r.utmCampaign || "—",
+        String(r.views || 0),
+        String(r.uniqueVisitors || 0),
+      ];
+      vals.forEach((txt, idx) => {
+        const td = document.createElement("td");
+        if (idx >= 5) td.className = idx === 6 ? "col-right cell-muted" : "col-right";
+        else if (idx > 0) td.className = "cell-muted";
+        td.textContent = txt;
+        tr.appendChild(td);
+      });
       tbody.appendChild(tr);
     }
+  }
+
+  function updateUtmPreview() {
+    const base = document.getElementById("utm-base-url")?.value || "https://sukirat-portfolio.vercel.app/";
+    const src = (document.getElementById("utm-source-input")?.value || "").trim();
+    const med = (document.getElementById("utm-medium-input")?.value || "").trim();
+    const camp = (document.getElementById("utm-campaign-input")?.value || "").trim();
+    const previewEl = document.getElementById("utm-preview-url");
+    if (!previewEl) return;
+
+    try {
+      const u = new URL(base);
+      const qp = new URLSearchParams();
+      if (src) qp.set("utm_source", src);
+      if (med) qp.set("utm_medium", med);
+      if (camp) qp.set("utm_campaign", camp);
+      const qStr = qp.toString();
+      const hash = u.hash || "";
+      u.hash = "";
+      u.search = qStr ? `?${qStr}` : "";
+      previewEl.textContent = `${u.toString()}${hash}`;
+    } catch (_) {
+      previewEl.textContent = base;
+    }
+  }
+
+  function loadUtmTab() {
+    updateUtmPreview();
+    const list = document.getElementById("utm-presets-list");
+    if (!list) return;
+    clearEl(list);
+
+    const presets = [
+      {
+        title: "LinkedIn Featured Section",
+        url: "https://sukirat-portfolio.vercel.app/?utm_source=linkedin&utm_medium=social&utm_campaign=featured_2026",
+      },
+      {
+        title: "GitHub Profile README",
+        url: "https://sukirat-portfolio.vercel.app/?utm_source=github&utm_medium=profile&utm_campaign=bio_link",
+      },
+      {
+        title: "Instagram Bio",
+        url: "https://sukirat-portfolio.vercel.app/?utm_source=instagram&utm_medium=social&utm_campaign=bio_2026",
+      },
+      {
+        title: "Resume / CV PDF Link",
+        url: "https://sukirat-portfolio.vercel.app/?utm_source=resume&utm_medium=pdf&utm_campaign=cv_2026",
+      },
+    ];
+
+    presets.forEach((p) => {
+      const item = document.createElement("div");
+      item.className = "preset-item";
+      const head = document.createElement("div");
+      head.className = "preset-item-head";
+      const title = document.createElement("span");
+      title.className = "preset-item-title";
+      title.textContent = p.title;
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "subtle-btn";
+      copyBtn.textContent = "Copy Link";
+      copyBtn.addEventListener("click", () => copyText(p.url, copyBtn, "Copy Link"));
+      head.append(title, copyBtn);
+
+      const urlSpan = document.createElement("span");
+      urlSpan.className = "preset-item-url";
+      urlSpan.textContent = p.url;
+      item.append(head, urlSpan);
+      list.appendChild(item);
+    });
+  }
+
+  let activeReplyLead = null;
+
+  function openReplyModal(lead) {
+    activeReplyLead = lead;
+    const modal = document.getElementById("reply-modal");
+    const recEl = document.getElementById("reply-modal-recipient");
+    const subjEl = document.getElementById("reply-subject");
+    const bodyEl = document.getElementById("reply-body");
+    const errEl = document.getElementById("reply-modal-error");
+    const disabledNote = document.getElementById("reply-modal-disabled-note");
+    const submitBtn = document.getElementById("reply-modal-submit");
+    if (!modal) return;
+
+    recEl.textContent = `To: ${lead.name} <${lead.email}>`;
+    subjEl.value = `Re: ${lead.subject || "Your Portfolio Enquiry"}`;
+    bodyEl.value = "";
+    errEl.textContent = "";
+
+    const repliesEnabled = Boolean(cachedLeadsData?.emailRepliesEnabled);
+    disabledNote?.classList.toggle("is-hidden", repliesEnabled);
+    if (submitBtn) submitBtn.disabled = !repliesEnabled;
+
+    modal.classList.remove("is-hidden");
+    bodyEl.focus();
+  }
+
+  function closeReplyModal() {
+    activeReplyLead = null;
+    document.getElementById("reply-modal")?.classList.add("is-hidden");
   }
 
   async function loadLeadsTab() {
     const params = new URLSearchParams();
     if (currentQuery) params.set("q", currentQuery);
-    const data = await apiFetch(`/api/admin/leads?${params.toString()}`);
+    if (currentLeadStatus) params.set("status", currentLeadStatus);
 
-    const tbody = document.getElementById("leads-body");
-    clearEl(tbody);
+    const data = await apiFetch(`/api/admin/leads?${params.toString()}`);
+    cachedLeadsData = data;
+
+    const counts = data.counts || {};
+    document.getElementById("leads-stat-all").textContent = String(counts.all || 0);
+    document.getElementById("leads-stat-new").textContent = String(counts.new || 0);
+    document.getElementById("leads-stat-replied").textContent = String(counts.replied || 0);
+    document.getElementById("leads-stat-discussion").textContent = String(counts.in_discussion || 0);
+    document.getElementById("leads-stat-closed").textContent = String(counts.closed || 0);
+    updateSidebarLeadsBadge(counts.new || 0);
+
+    const listEl = document.getElementById("leads-cards-list");
+    clearEl(listEl);
 
     if (!data.leads || data.leads.length === 0) {
-      const tr = document.createElement("tr");
-      const td = document.createElement("td");
-      td.colSpan = 5;
-      td.className = "table-empty";
-      td.textContent = "No data yet";
-      tr.appendChild(td);
-      tbody.appendChild(tr);
+      const card = document.createElement("article");
+      card.className = "glass-card settings-card";
+      const emptyMsg = document.createElement("p");
+      emptyMsg.className = "cell-muted";
+      emptyMsg.textContent = currentLeadStatus
+        ? `No leads matching "${currentLeadStatus}" status.`
+        : "No contact form leads yet.";
+      card.appendChild(emptyMsg);
+      listEl.appendChild(card);
       return;
     }
 
     for (const lead of data.leads) {
-      const tr = document.createElement("tr");
+      const card = document.createElement("article");
+      card.className = "glass-card lead-card";
 
-      const tdVisitor = document.createElement("td");
-      const nameSpan = document.createElement("span");
-      nameSpan.textContent = lead.name;
-      const emailSpan = document.createElement("span");
-      emailSpan.className = "lead-email";
-      emailSpan.textContent = lead.email;
-      tdVisitor.append(nameSpan, emailSpan);
+      const top = document.createElement("div");
+      top.className = "lead-card-top";
 
-      const tdMsg = document.createElement("td");
-      const subj = document.createElement("strong");
-      subj.textContent = lead.subject;
-      const body = document.createElement("p");
-      body.className = "lead-msg";
-      body.textContent = lead.message;
-      tdMsg.append(subj, body);
+      const info = document.createElement("div");
+      const sender = document.createElement("div");
+      sender.className = "lead-card-sender";
+      sender.textContent = lead.name;
+      const meta = document.createElement("div");
+      meta.className = "lead-card-meta";
+      const mEmail = document.createElement("span");
+      mEmail.textContent = lead.email;
+      const mDate = document.createElement("span");
+      mDate.textContent = formatRelativeTime(lead.createdAt);
+      const mSource = document.createElement("span");
+      mSource.textContent = `Source: ${lead.source || "Direct"}`;
+      meta.append(mEmail, mDate, mSource);
+      info.append(sender, meta);
 
-      const tdStatus = document.createElement("td");
-      const badge = document.createElement("span");
-      badge.className = lead.read ? "status-badge is-read" : "status-badge";
-      badge.textContent = lead.read ? "Read" : "Unread";
-      tdStatus.appendChild(badge);
-
-      const tdDate = document.createElement("td");
-      tdDate.className = "cell-muted";
-      tdDate.textContent = formatRelativeTime(lead.createdAt);
-
-      const tdActions = document.createElement("td");
-      tdActions.className = "col-right";
-      const actWrap = document.createElement("div");
-      actWrap.className = "lead-actions";
-
-      const readBtn = document.createElement("button");
-      readBtn.type = "button";
-      readBtn.className = "subtle-btn";
-      readBtn.textContent = lead.read ? "Mark Unread" : "Mark Read";
-      readBtn.addEventListener("click", async () => {
-        readBtn.disabled = true;
+      const statusSel = document.createElement("select");
+      statusSel.className = "lead-status-select";
+      statusSel.setAttribute("aria-label", `Lead status for ${lead.name}`);
+      [
+        { val: "new", label: "New" },
+        { val: "replied", label: "Replied" },
+        { val: "in_discussion", label: "In Discussion" },
+        { val: "closed", label: "Closed" },
+      ].forEach((opt) => {
+        const o = document.createElement("option");
+        o.value = opt.val;
+        o.textContent = opt.label;
+        if (lead.status === opt.val) o.selected = true;
+        statusSel.appendChild(o);
+      });
+      statusSel.addEventListener("change", async () => {
+        statusSel.disabled = true;
         try {
           await apiFetch(`/api/admin/leads/${encodeURIComponent(lead.id)}`, {
             method: "PATCH",
-            body: JSON.stringify({ read: !lead.read }),
+            body: JSON.stringify({ status: statusSel.value }),
           });
           await loadLeadsTab();
         } finally {
-          readBtn.disabled = false;
+          statusSel.disabled = false;
         }
       });
+
+      top.append(info, statusSel);
+
+      const subj = document.createElement("div");
+      subj.className = "lead-card-subject";
+      subj.textContent = lead.subject;
+
+      const msgBody = document.createElement("p");
+      msgBody.className = "lead-card-body";
+      msgBody.textContent = lead.message;
+
+      const crmRow = document.createElement("div");
+      crmRow.className = "lead-card-crm";
+
+      const notesWrap = document.createElement("div");
+      notesWrap.className = "lead-notes-wrap";
+      const notesInput = document.createElement("textarea");
+      notesInput.className = "lead-notes-input";
+      notesInput.placeholder = "Private CRM notes...";
+      notesInput.value = lead.notes || "";
+      const saveNoteBtn = document.createElement("button");
+      saveNoteBtn.type = "button";
+      saveNoteBtn.className = "subtle-btn";
+      saveNoteBtn.textContent = "Save Note";
+      saveNoteBtn.addEventListener("click", async () => {
+        saveNoteBtn.disabled = true;
+        saveNoteBtn.textContent = "Saving...";
+        try {
+          await apiFetch(`/api/admin/leads/${encodeURIComponent(lead.id)}`, {
+            method: "PATCH",
+            body: JSON.stringify({ notes: notesInput.value }),
+          });
+          saveNoteBtn.textContent = "Saved";
+          setTimeout(() => {
+            if (saveNoteBtn.isConnected) saveNoteBtn.textContent = "Save Note";
+          }, 1500);
+        } finally {
+          saveNoteBtn.disabled = false;
+        }
+      });
+      notesWrap.append(notesInput, saveNoteBtn);
+
+      const actions = document.createElement("div");
+      actions.className = "lead-actions";
+
+      const waLink = document.createElement("a");
+      waLink.className = "subtle-btn";
+      waLink.style.textDecoration = "none";
+      const waMsg = `Hi ${lead.name}, following up on your portfolio enquiry regarding "${lead.subject}".`;
+      waLink.href = `https://wa.me/917814947110?text=${encodeURIComponent(waMsg)}`;
+      waLink.target = "_blank";
+      waLink.rel = "noopener noreferrer";
+      waLink.textContent = "WhatsApp";
+
+      const replyBtn = document.createElement("button");
+      replyBtn.type = "button";
+      replyBtn.className = "subtle-btn";
+      replyBtn.textContent = "Email Reply";
+      replyBtn.addEventListener("click", () => openReplyModal(lead));
 
       const delBtn = document.createElement("button");
       delBtn.type = "button";
@@ -1484,17 +1988,205 @@
           return;
         }
         delBtn.disabled = true;
-        await apiFetch(`/api/admin/leads/${encodeURIComponent(lead.id)}`, {
-          method: "DELETE",
-        });
+        await apiFetch(`/api/admin/leads/${encodeURIComponent(lead.id)}`, { method: "DELETE" });
         await loadLeadsTab();
       });
 
-      actWrap.append(readBtn, delBtn);
-      tdActions.appendChild(actWrap);
+      actions.append(waLink, replyBtn, delBtn);
+      crmRow.append(notesWrap, actions);
+      card.append(top, subj, msgBody, crmRow);
+      listEl.appendChild(card);
+    }
+  }
 
-      tr.append(tdVisitor, tdMsg, tdStatus, tdDate, tdActions);
-      tbody.appendChild(tr);
+  async function loadUptimeTab(force = false) {
+    const checkBtn = document.getElementById("uptime-check-now");
+    if (checkBtn) {
+      checkBtn.disabled = true;
+      checkBtn.textContent = "Checking...";
+    }
+
+    try {
+      const data = await apiFetch(`/api/admin/projects/uptime${force ? "?force=1" : ""}`);
+      cachedUptimeData = data;
+      const sum = data.summary || {};
+
+      document.getElementById("uptime-total").textContent = String(sum.monitoredSites || 4);
+      document.getElementById("uptime-healthy").textContent = `${sum.healthyCount || 0}/${sum.monitoredSites || 4}`;
+      document.getElementById("uptime-avg-latency").textContent = sum.avgLatencyMs ? `${sum.avgLatencyMs}ms` : "—";
+
+      const statusPill = document.getElementById("uptime-status-pill");
+      if (sum.downCount > 0) {
+        statusPill.textContent = `${sum.downCount} Down`;
+        statusPill.className = "kpi-pill";
+      } else {
+        statusPill.textContent = "All Operational";
+        statusPill.className = "kpi-pill";
+      }
+
+      document.getElementById("uptime-last-checked").textContent = `Last checked ${formatRelativeTime(sum.checkedAt)}${
+        data.cached ? " (cached 2m)" : ""
+      }`;
+
+      const grid = document.getElementById("uptime-sites-grid");
+      clearEl(grid);
+      (data.sites || []).forEach((site) => {
+        const card = document.createElement("article");
+        card.className = "glass-card uptime-site-card";
+        const head = document.createElement("div");
+        head.className = "project-stat-head";
+        const nameEl = document.createElement("h3");
+        nameEl.className = "card-title";
+        nameEl.textContent = site.name;
+        const badge = document.createElement("span");
+        badge.className =
+          site.status === "up"
+            ? "status-badge is-up"
+            : site.status === "slow"
+              ? "status-badge is-slow"
+              : "status-badge is-down";
+        badge.textContent = site.status.toUpperCase();
+        head.append(nameEl, badge);
+
+        const urlLink = document.createElement("a");
+        urlLink.className = "uptime-site-url";
+        urlLink.href = site.url;
+        urlLink.target = "_blank";
+        urlLink.rel = "noopener noreferrer";
+        urlLink.textContent = site.url;
+
+        const split = document.createElement("div");
+        split.className = "project-split";
+        const b1 = document.createElement("div");
+        b1.className = "split-box";
+        const l1 = document.createElement("span");
+        l1.className = "split-label";
+        l1.textContent = "HTTP Status";
+        const n1 = document.createElement("span");
+        n1.className = "split-num";
+        n1.textContent = site.httpCode ? String(site.httpCode) : site.error || "ERR";
+        b1.append(l1, n1);
+
+        const b2 = document.createElement("div");
+        b2.className = "split-box";
+        const l2 = document.createElement("span");
+        l2.className = "split-label";
+        l2.textContent = "Latency";
+        const n2 = document.createElement("span");
+        n2.className = "split-num";
+        n2.textContent = `${site.latencyMs || 0}ms`;
+        b2.append(l2, n2);
+
+        split.append(b1, b2);
+        card.append(head, urlLink, split);
+        grid.appendChild(card);
+      });
+
+      const histBody = document.getElementById("uptime-history-body");
+      clearEl(histBody);
+      (data.history || []).forEach((h) => {
+        const tr = document.createElement("tr");
+        const tdSite = document.createElement("td");
+        tdSite.textContent = h.name;
+        const tdSt = document.createElement("td");
+        const b = document.createElement("span");
+        b.className = h.status === "up" ? "status-badge is-up" : h.status === "slow" ? "status-badge is-slow" : "status-badge is-down";
+        b.textContent = h.status.toUpperCase();
+        tdSt.appendChild(b);
+        const tdCode = document.createElement("td");
+        tdCode.className = "cell-muted";
+        tdCode.textContent = String(h.httpCode || "ERR");
+        const tdLat = document.createElement("td");
+        tdLat.className = "col-right";
+        tdLat.textContent = `${h.latencyMs}ms`;
+        const tdTime = document.createElement("td");
+        tdTime.className = "col-right cell-muted";
+        tdTime.textContent = formatRelativeTime(h.checkedAt);
+        tr.append(tdSite, tdSt, tdCode, tdLat, tdTime);
+        histBody.appendChild(tr);
+      });
+    } finally {
+      if (checkBtn) {
+        checkBtn.disabled = false;
+        checkBtn.textContent = "Check All Now";
+      }
+    }
+  }
+
+  async function loadSecurityTab() {
+    const params = new URLSearchParams();
+    if (currentAuditFilter) params.set("action", currentAuditFilter);
+    const data = await apiFetch(`/api/admin/security?${params.toString()}`);
+    cachedSecurityData = data;
+
+    document.getElementById("sec-otp-status").textContent = data.otpEnabled ? "Active" : "Bypass (Dev)";
+    document.getElementById("sec-sessions-count").textContent = String((data.activeSessions || []).length);
+    document.getElementById("sec-token-version").textContent = `v${data.tokenVersion || 1}`;
+
+    const sessList = document.getElementById("security-sessions-list");
+    clearEl(sessList);
+    if (!data.activeSessions || data.activeSessions.length === 0) {
+      renderCompactEmptyState(sessList, "No active session rows recorded");
+    } else {
+      data.activeSessions.forEach((s) => {
+        const row = document.createElement("div");
+        row.className = "compact-row";
+        const main = document.createElement("div");
+        main.className = "compact-row-main";
+        const title = document.createElement("span");
+        title.className = "compact-row-title";
+        title.textContent = `${s.browser} (${s.device})`;
+        const sub = document.createElement("span");
+        sub.className = "compact-row-sub";
+        sub.textContent = `Created ${formatRelativeTime(s.createdAt)} · Last seen ${formatRelativeTime(s.lastSeenAt)}`;
+        main.append(title, sub);
+        const badge = document.createElement("span");
+        badge.className = s.isCurrent ? "status-badge is-up" : "status-badge is-read";
+        badge.textContent = s.isCurrent ? "Current" : "Active";
+        row.append(main, badge);
+        sessList.appendChild(row);
+      });
+    }
+
+    const auditBody = document.getElementById("security-audit-body");
+    clearEl(auditBody);
+    const logs = data.auditLogs || [];
+    if (logs.length === 0) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 3;
+      td.className = "table-empty";
+      td.textContent = "No audit events recorded yet";
+      tr.appendChild(td);
+      auditBody.appendChild(tr);
+    } else {
+      logs.forEach((log) => {
+        const tr = document.createElement("tr");
+        const tdAct = document.createElement("td");
+        tdAct.textContent = log.action;
+        const tdDev = document.createElement("td");
+        tdDev.className = "cell-muted";
+        tdDev.textContent = log.device || "Unknown";
+        const tdTime = document.createElement("td");
+        tdTime.className = "col-right cell-muted";
+        tdTime.textContent = formatRelativeTime(log.timestamp);
+        tr.append(tdAct, tdDev, tdTime);
+        auditBody.appendChild(tr);
+      });
+    }
+  }
+
+  async function loadSettingsTab() {
+    syncExcludeToggle();
+    const data = await apiFetch("/api/admin/settings");
+    const tgBtn = document.getElementById("toggle-telegram-alerts");
+    const autoBtn = document.getElementById("toggle-auto-thankyou");
+    const noteEl = document.getElementById("email-replies-env-note");
+
+    tgBtn?.setAttribute("aria-checked", String(Boolean(data.telegramLeadAlertsEnabled)));
+    autoBtn?.setAttribute("aria-checked", String(Boolean(data.autoThankYouEmailEnabled)));
+    if (noteEl && data.emailRepliesEnvEnabled) {
+      noteEl.textContent = "Custom domain email replies are enabled (LEAD_EMAIL_REPLIES_ENABLED=true).";
     }
   }
 
@@ -1505,17 +2197,33 @@
     } else if (activeTab === "live") {
       loadLiveTab().catch(() => {});
       startLivePolling();
+    } else if (activeTab === "funnel") {
+      loadFunnelTab().catch(() => {});
     } else if (activeTab === "projects") {
       loadProjectsTab().catch(() => {});
     } else if (activeTab === "referrers") {
       loadReferrersTab().catch(() => {});
+    } else if (activeTab === "utm") {
+      loadUtmTab();
     } else if (activeTab === "leads") {
       loadLeadsTab().catch(() => {});
+    } else if (activeTab === "uptime") {
+      loadUptimeTab(false).catch(() => {});
+    } else if (activeTab === "security") {
+      loadSecurityTab().catch(() => {});
+    } else if (activeTab === "settings") {
+      loadSettingsTab().catch(() => {});
     }
   }
 
   function switchTab(nextTab) {
     activeTab = nextTab;
+    const meta = TAB_TITLES[nextTab] || TAB_TITLES.overview;
+    const crumbEl = document.getElementById("breadcrumb-current");
+    const titleAccentEl = document.getElementById("page-title-accent");
+    if (crumbEl) crumbEl.textContent = meta.crumb;
+    if (titleAccentEl) titleAccentEl.textContent = meta.accent;
+
     sidebarTabs.forEach((btn) => {
       btn.classList.toggle("is-active", btn.getAttribute("data-tab") === nextTab);
     });
@@ -1524,6 +2232,111 @@
     });
     closeSidebar();
     loadActiveTab();
+  }
+
+  function exportCurrentViewCsv() {
+    if (activeTab === "leads" || cachedLeadsData?.leads?.length) {
+      if (activeTab === "leads" && cachedLeadsData?.leads) {
+        downloadCsvFile(
+          `portfolio-leads-${new Date().toISOString().slice(0, 10)}.csv`,
+          ["Name", "Email", "Subject", "Message", "Status", "Notes", "Source", "Submitted"],
+          cachedLeadsData.leads.map((l) => [
+            l.name,
+            l.email,
+            l.subject,
+            l.message,
+            l.status,
+            l.notes,
+            l.source,
+            l.createdAt,
+          ])
+        );
+        return;
+      }
+    }
+
+    if (activeTab === "referrers" && cachedReferrersData?.referrers) {
+      downloadCsvFile(
+        `portfolio-referrers-${currentRange}.csv`,
+        ["Source", "Host", "UTM Source", "UTM Medium", "UTM Campaign", "Views", "Unique Visitors"],
+        cachedReferrersData.referrers.map((r) => [
+          r.source,
+          r.host,
+          r.utmSource,
+          r.utmMedium,
+          r.utmCampaign,
+          r.views,
+          r.uniqueVisitors,
+        ])
+      );
+      return;
+    }
+
+    const visitors = cachedOverviewData?.recentVisitors || [];
+    downloadCsvFile(
+      `portfolio-overview-${currentRange}.csv`,
+      ["Location", "Source", "Device", "Page", "Time"],
+      visitors.map((v) => [v.location, v.source, v.device, v.path, v.createdAt])
+    );
+  }
+
+  let cmdSelectedIdx = 0;
+  function getCommandItems(query) {
+    const base = [
+      ...Object.entries(TAB_TITLES).map(([id, m]) => ({
+        label: `Go to ${m.crumb}`,
+        hint: "Tab",
+        run: () => switchTab(id),
+      })),
+      { label: "Set Range: Last 7 days", hint: "Filter", run: () => { rangeSelect.value = "7d"; currentRange = "7d"; loadActiveTab(); } },
+      { label: "Set Range: Last 30 days", hint: "Filter", run: () => { rangeSelect.value = "30d"; currentRange = "30d"; loadActiveTab(); } },
+      { label: "Set Range: All time", hint: "Filter", run: () => { rangeSelect.value = "all"; currentRange = "all"; loadActiveTab(); } },
+      { label: "Export Current View CSV", hint: "Action", run: exportCurrentViewCsv },
+      { label: "Run Uptime Health Check Now", hint: "Action", run: () => { switchTab("uptime"); loadUptimeTab(true); } },
+    ];
+    const q = String(query || "").trim().toLowerCase();
+    return q ? base.filter((item) => item.label.toLowerCase().includes(q)) : base;
+  }
+
+  function renderCommandResults() {
+    const resultsEl = document.getElementById("cmd-palette-results");
+    const inputEl = document.getElementById("cmd-palette-input");
+    if (!resultsEl) return;
+    const items = getCommandItems(inputEl?.value || "");
+    cmdSelectedIdx = Math.max(0, Math.min(cmdSelectedIdx, Math.max(0, items.length - 1)));
+    clearEl(resultsEl);
+
+    items.forEach((item, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = idx === cmdSelectedIdx ? "cmd-item is-selected" : "cmd-item";
+      const lbl = document.createElement("span");
+      lbl.textContent = item.label;
+      const hint = document.createElement("span");
+      hint.className = "cmd-item-hint";
+      hint.textContent = item.hint;
+      btn.append(lbl, hint);
+      btn.addEventListener("click", () => {
+        closeCommandPalette();
+        item.run();
+      });
+      resultsEl.appendChild(btn);
+    });
+  }
+
+  function openCommandPalette() {
+    const modal = document.getElementById("cmd-palette-modal");
+    const inputEl = document.getElementById("cmd-palette-input");
+    if (!modal || !inputEl) return;
+    inputEl.value = "";
+    cmdSelectedIdx = 0;
+    modal.classList.remove("is-hidden");
+    renderCommandResults();
+    inputEl.focus();
+  }
+
+  function closeCommandPalette() {
+    document.getElementById("cmd-palette-modal")?.classList.add("is-hidden");
   }
 
   function syncExcludeToggle() {
@@ -1561,6 +2374,13 @@
       });
     });
 
+    document.querySelectorAll("[data-jump-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.getAttribute("data-jump-tab");
+        if (target) switchTab(target);
+      });
+    });
+
     menuTrigger?.addEventListener("click", openSidebar);
     sidebarClose?.addEventListener("click", closeSidebar);
     sidebarBackdrop?.addEventListener("click", closeSidebar);
@@ -1578,10 +2398,139 @@
       }, 280);
     });
 
-    document.getElementById("refresh-live-btn")?.addEventListener("click", () => loadLiveTab());
-    document.getElementById("sidebar-logout")?.addEventListener("click", handleLogout);
-    document.getElementById("settings-logout")?.addEventListener("click", handleLogout);
+    document.getElementById("topbar-export-csv")?.addEventListener("click", exportCurrentViewCsv);
+    document.getElementById("leads-export-csv-btn")?.addEventListener("click", () => {
+      activeTab = "leads";
+      exportCurrentViewCsv();
+    });
+    document.getElementById("cmd-palette-trigger")?.addEventListener("click", openCommandPalette);
+    document.getElementById("cmd-palette-close")?.addEventListener("click", closeCommandPalette);
+    document.getElementById("cmd-palette-modal")?.addEventListener("click", (e) => {
+      if (e.target.id === "cmd-palette-modal") closeCommandPalette();
+    });
+    document.getElementById("cmd-palette-input")?.addEventListener("input", () => {
+      cmdSelectedIdx = 0;
+      renderCommandResults();
+    });
+    document.getElementById("cmd-palette-input")?.addEventListener("keydown", (e) => {
+      const items = getCommandItems(e.currentTarget.value);
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        cmdSelectedIdx = Math.min(items.length - 1, cmdSelectedIdx + 1);
+        renderCommandResults();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        cmdSelectedIdx = Math.max(0, cmdSelectedIdx - 1);
+        renderCommandResults();
+      } else if (e.key === "Enter" && items[cmdSelectedIdx]) {
+        e.preventDefault();
+        closeCommandPalette();
+        items[cmdSelectedIdx].run();
+      } else if (e.key === "Escape") {
+        closeCommandPalette();
+      }
+    });
 
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && !dashboardShell.classList.contains("is-hidden")) {
+        e.preventDefault();
+        openCommandPalette();
+      } else if (e.key === "Escape") {
+        closeCommandPalette();
+        closeReplyModal();
+      }
+    });
+
+    document.getElementById("refresh-live-btn")?.addEventListener("click", () => loadLiveTab());
+    document.getElementById("uptime-check-now")?.addEventListener("click", () => loadUptimeTab(true));
+    document.getElementById("sidebar-logout")?.addEventListener("click", handleLogout);
+
+    // UTM builder interactive wiring
+    document.querySelectorAll("#utm-source-chips .chip-btn").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll("#utm-source-chips .chip-btn").forEach((c) => c.classList.remove("is-active"));
+        chip.classList.add("is-active");
+        const srcInput = document.getElementById("utm-source-input");
+        if (srcInput) srcInput.value = chip.getAttribute("data-utm-src") || "linkedin";
+        updateUtmPreview();
+      });
+    });
+    ["utm-base-url", "utm-source-input", "utm-medium-input", "utm-campaign-input"].forEach((id) => {
+      document.getElementById(id)?.addEventListener("input", updateUtmPreview);
+      document.getElementById(id)?.addEventListener("change", updateUtmPreview);
+    });
+    document.getElementById("utm-copy-btn")?.addEventListener("click", (e) => {
+      const url = document.getElementById("utm-preview-url")?.textContent || "";
+      copyText(url, e.currentTarget, "Copy Tagged URL");
+    });
+
+    // Leads status filter pills
+    document.querySelectorAll("#leads-status-filters .chip-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#leads-status-filters .chip-btn").forEach((b) => b.classList.remove("is-active"));
+        btn.classList.add("is-active");
+        currentLeadStatus = btn.getAttribute("data-lead-filter") || "";
+        loadLeadsTab().catch(() => {});
+      });
+    });
+
+    // Reply modal wiring
+    document.getElementById("reply-modal-close")?.addEventListener("click", closeReplyModal);
+    document.getElementById("reply-modal-cancel")?.addEventListener("click", closeReplyModal);
+    document.getElementById("reply-modal-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!activeReplyLead) return;
+      const errEl = document.getElementById("reply-modal-error");
+      const btn = document.getElementById("reply-modal-submit");
+      errEl.textContent = "";
+      btn.disabled = true;
+      btn.textContent = "Sending...";
+      try {
+        await apiFetch(`/api/admin/leads/${encodeURIComponent(activeReplyLead.id)}/reply`, {
+          method: "POST",
+          body: JSON.stringify({
+            subject: document.getElementById("reply-subject").value,
+            message: document.getElementById("reply-body").value,
+          }),
+        });
+        closeReplyModal();
+        await loadLeadsTab();
+      } catch (err) {
+        errEl.textContent = err.message || "Failed to send reply.";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Send Reply";
+      }
+    });
+
+    // Security tab wiring
+    document.querySelectorAll("#security-audit-filters .chip-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#security-audit-filters .chip-btn").forEach((b) => b.classList.remove("is-active"));
+        btn.classList.add("is-active");
+        currentAuditFilter = btn.getAttribute("data-audit-filter") || "";
+        loadSecurityTab().catch(() => {});
+      });
+    });
+    document.getElementById("logout-all-btn")?.addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      if (btn.dataset.armed !== "1") {
+        btn.dataset.armed = "1";
+        btn.textContent = "Confirm Logout All?";
+        setTimeout(() => {
+          if (btn.isConnected) {
+            btn.dataset.armed = "";
+            btn.textContent = "Logout All Devices";
+          }
+        }, 3500);
+        return;
+      }
+      btn.disabled = true;
+      await apiFetch("/api/admin/security/logout-all", { method: "POST" }).catch(() => {});
+      showLogin();
+    });
+
+    // Settings toggles, digest, and clear test data
     document.getElementById("exclude-browser-toggle")?.addEventListener("click", () => {
       let current = false;
       try {
@@ -1591,6 +2540,65 @@
         // Ignore storage error
       }
       syncExcludeToggle();
+    });
+
+    document.getElementById("toggle-telegram-alerts")?.addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      const next = btn.getAttribute("aria-checked") !== "true";
+      btn.setAttribute("aria-checked", String(next));
+      await apiFetch("/api/admin/settings", {
+        method: "PATCH",
+        body: JSON.stringify({ telegramLeadAlertsEnabled: next }),
+      }).catch(() => {});
+    });
+
+    document.getElementById("toggle-auto-thankyou")?.addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      const next = btn.getAttribute("aria-checked") !== "true";
+      btn.setAttribute("aria-checked", String(next));
+      await apiFetch("/api/admin/settings", {
+        method: "PATCH",
+        body: JSON.stringify({ autoThankYouEmailEnabled: next }),
+      }).catch(() => {});
+    });
+
+    async function sendTestDigest(statusEl) {
+      if (statusEl) statusEl.textContent = "Sending weekly digest test...";
+      try {
+        await apiFetch("/api/admin/digest/send-test", { method: "POST" });
+        if (statusEl) statusEl.textContent = "Test digest email sent to your admin inbox.";
+      } catch (err) {
+        if (statusEl) statusEl.textContent = err.message || "Unable to send test digest.";
+      }
+    }
+
+    document.getElementById("quick-send-digest")?.addEventListener("click", () =>
+      sendTestDigest(document.getElementById("quick-action-status"))
+    );
+    document.getElementById("send-test-digest-btn")?.addEventListener("click", () =>
+      sendTestDigest(document.getElementById("digest-status-msg"))
+    );
+
+    document.getElementById("clear-analytics-btn")?.addEventListener("click", async () => {
+      const input = document.getElementById("clear-data-confirm-input");
+      const statusEl = document.getElementById("clear-data-status");
+      if (!input || input.value.trim() !== "CLEAR") {
+        if (statusEl) statusEl.textContent = 'Type "CLEAR" in the box first to confirm.';
+        return;
+      }
+      if (statusEl) statusEl.textContent = "Clearing analytics telemetry...";
+      try {
+        const res = await apiFetch("/api/admin/maintenance/clear-analytics", {
+          method: "POST",
+          body: JSON.stringify({ confirm: "CLEAR" }),
+        });
+        input.value = "";
+        if (statusEl) {
+          statusEl.textContent = `Cleared ${res.deletedEvents || 0} events and ${res.deletedSessions || 0} sessions. Leads & audit logs preserved.`;
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = err.message || "Unable to clear data.";
+      }
     });
 
     togglePasswordBtn?.addEventListener("click", () => {
@@ -1863,6 +2871,12 @@
       }
     });
 
+    document.querySelectorAll('[data-action="copy-portfolio"]').forEach((btn) => {
+      btn.addEventListener("click", () =>
+        copyText("https://sukirat-portfolio.vercel.app/", btn, "Copy Portfolio URL")
+      );
+    });
+
     otpBackBtn?.addEventListener("click", () => {
       showLogin();
       requestAnimationFrame(() => loginEmailInput?.focus());
@@ -1876,7 +2890,7 @@
     try {
       const session = await apiFetch("/api/admin/me");
       if (session?.authenticated) {
-        showDashboard(session.email);
+        showDashboard(session.email, session.unreadLeadsCount || 0);
       } else {
         showLogin();
       }

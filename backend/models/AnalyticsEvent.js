@@ -5,7 +5,20 @@ const analyticsEventSchema = new mongoose.Schema(
     eventType: {
       type: String,
       required: true,
-      enum: ["pageview", "project_click", "whatsapp_click", "contact_submit", "cv_click"],
+      enum: [
+        "pageview",
+        "project_click",
+        "whatsapp_click",
+        "contact_submit",
+        "cv_click",
+        "scroll_depth",
+        "section_view",
+        "section_dwell",
+        "form_start",
+        "form_submit",
+        "resume_download",
+        "lcp_metric",
+      ],
       index: true,
     },
     sessionId: {
@@ -76,6 +89,27 @@ const analyticsEventSchema = new mongoose.Schema(
         "cv_download",
         "cv_view",
       ],
+    },
+    scrollMilestone: {
+      type: Number,
+      default: null,
+    },
+    sectionId: {
+      type: String,
+      default: "",
+      maxlength: 40,
+    },
+    dwellMs: {
+      type: Number,
+      default: null,
+      min: 0,
+      max: 3600000,
+    },
+    lcpMs: {
+      type: Number,
+      default: null,
+      min: 0,
+      max: 120000,
     },
     location: {
       city: { type: String, default: "Unknown", maxlength: 80 },

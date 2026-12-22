@@ -5,7 +5,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#060606" />
   <title>Portfolio Analytics — Sukirat Singh</title>
+  <link rel="manifest" href="/manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -31,7 +33,7 @@
     </div>
   </div>
 
-  <!-- Admin Login & 2FA View (shown when unauthenticated) -->
+  <!-- Admin Login & Liquid Glass 2FA View (Preserved Intact) -->
   <main class="login-screen is-hidden" id="login-screen" aria-label="Admin login">
     <section class="login-card glass-card">
       <div id="credentials-view">
@@ -92,7 +94,6 @@
         </p>
 
         <form id="otp-form" class="login-form" novalidate>
-          <!-- SVG Gooey Melt Filter (used automatically when WebGL fallback is active) -->
           <svg class="otp-svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
             <defs>
               <filter id="otp-gooey-filter">
@@ -105,10 +106,8 @@
           </svg>
 
           <div class="otp-liquid-stage" id="otp-liquid-stage">
-            <!-- Primary WebGL Liquid Glass Shader Canvas -->
             <canvas id="otp-liquid-canvas" class="otp-liquid-canvas" aria-hidden="true"></canvas>
 
-            <!-- Automatic CSS + SVG Gooey Fallback -->
             <div id="otp-fallback-stage" class="otp-fallback-stage is-hidden" aria-hidden="true">
               <div class="otp-gooey-layer" id="otp-gooey-layer">
                 <span class="otp-fb-slot" data-fb-idx="0"></span>
@@ -124,7 +123,6 @@
               <span class="otp-fb-cursor" id="otp-fb-cursor"></span>
             </div>
 
-            <!-- Crisp HTML Digit & Success Overlay -->
             <div class="otp-overlay" id="otp-overlay" aria-hidden="true">
               <div class="otp-slots-overlay" id="otp-slots-overlay">
                 <span class="otp-slot-cell" data-slot="0"><span class="otp-char"></span></span>
@@ -149,7 +147,6 @@
               </div>
             </div>
 
-            <!-- Single Transparent Accessible Input (Supports Typing, Paste, Backspace, One-Time-Code Autofill) -->
             <input id="otp-hidden-input" class="otp-accessible-input" type="text" inputmode="numeric"
               pattern="[0-9]*" autocomplete="one-time-code" maxlength="6"
               aria-label="Enter 6-digit verification code" />
@@ -181,7 +178,7 @@
   <div class="dashboard-shell is-hidden" id="dashboard-shell">
     <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
 
-    <!-- Left Frosted-Glass Sidebar -->
+    <!-- Left Frosted-Glass Grouped 10-Tab Sidebar -->
     <aside class="sidebar glass-card" id="sidebar" aria-label="Analytics navigation">
       <div class="sidebar-header">
         <div class="brand-lockup">
@@ -192,6 +189,7 @@
       </div>
 
       <nav class="sidebar-nav">
+        <span class="nav-group-label">ANALYTICS</span>
         <button type="button" class="sidebar-tab is-active" data-tab="overview">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
             <rect x="3" y="3" width="7.5" height="7.5" rx="2" />
@@ -211,6 +209,14 @@
           <span>Live Visitors</span>
         </button>
 
+        <button type="button" class="sidebar-tab" data-tab="funnel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M3 5h18l-7 8v6l-4 2v-8L3 5z" stroke-linejoin="round" />
+          </svg>
+          <span>Funnel &amp; Speed</span>
+        </button>
+
+        <span class="nav-group-label">GROWTH</span>
         <button type="button" class="sidebar-tab" data-tab="projects">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
             <path d="M3 7a2 2 0 0 1 2-2h4.2l2 2.2H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
@@ -225,7 +231,15 @@
             <circle cx="18" cy="18.5" r="2.5" />
             <path d="m8.2 10.8 7.5-4.1M8.2 13.2l7.5 4.1" />
           </svg>
-        <span>Referrers</span>
+          <span>Referrers</span>
+        </button>
+
+        <button type="button" class="sidebar-tab" data-tab="utm">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M10 13a5 5 0 0 0 7.1 0l2.8-2.8a5 5 0 0 0-7.1-7.1L11.2 4.7" stroke-linecap="round" />
+            <path d="M14 11a5 5 0 0 0-7.1 0l-2.8 2.8a5 5 0 0 0 7.1 7.1l1.6-1.6" stroke-linecap="round" />
+          </svg>
+          <span>UTM Builder</span>
         </button>
 
         <button type="button" class="sidebar-tab" data-tab="leads">
@@ -234,6 +248,22 @@
             <path d="m4 7 8 6 8-6" />
           </svg>
           <span>Leads</span>
+          <span class="nav-badge is-hidden" id="sidebar-leads-badge">0</span>
+        </button>
+
+        <span class="nav-group-label">SYSTEM</span>
+        <button type="button" class="sidebar-tab" data-tab="uptime">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M3 12h4l3-7 4 14 3-7h4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>Uptime</span>
+        </button>
+
+        <button type="button" class="sidebar-tab" data-tab="security">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M12 3l7 3v6c0 4.5-3 8.3-7 9.5C8 20.3 5 16.5 5 12V6l7-3z" stroke-linejoin="round" />
+          </svg>
+          <span>Security</span>
         </button>
 
         <button type="button" class="sidebar-tab" data-tab="settings">
@@ -259,7 +289,6 @@
 
     <!-- Main Workspace -->
     <div class="workspace">
-      <!-- Top Glass Bar -->
       <header class="topbar glass-card">
         <div class="topbar-left">
           <button type="button" class="menu-trigger" id="menu-trigger" aria-label="Open navigation">
@@ -270,7 +299,7 @@
           <div class="breadcrumb">
             <span class="crumb-muted">sukirat-portfolio.vercel.app</span>
             <span class="crumb-sep">/</span>
-            <span class="crumb-current">Analytics</span>
+            <span class="crumb-current" id="breadcrumb-current">Overview</span>
           </div>
 
           <div class="online-pill" id="online-pill">
@@ -297,17 +326,24 @@
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-3.5-3.5" stroke-linecap="round" />
             </svg>
-            <input id="search-input" type="search" placeholder="Filter visitors, source, leads..."
-              aria-label="Filter dashboard records" />
+            <input id="search-input" type="search" placeholder="Search..." aria-label="Filter dashboard records" />
+            <button type="button" class="kbd-pill" id="cmd-palette-trigger" title="Open Command Palette (Ctrl+K)">Ctrl+K</button>
           </div>
+
+          <button type="button" class="topbar-export-btn" id="topbar-export-csv">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke-linecap="round"
+                stroke-linejoin="round" />
+            </svg>
+            <span>Export CSV</span>
+          </button>
         </div>
       </header>
 
-      <!-- Editorial Page Title -->
       <div class="page-head">
         <h1 class="editorial-title">
           <span>PORTFOLIO</span>
-          <span class="gold">ANALYTICS</span>
+          <span class="gold" id="page-title-accent">ANALYTICS</span>
         </h1>
         <p class="page-meta" id="page-meta">Loading telemetry...</p>
       </div>
@@ -321,7 +357,7 @@
               <span class="kpi-value" id="kpi-total">0</span>
               <span class="kpi-pill" id="kpi-total-change">&mdash;</span>
             </div>
-            <span class="kpi-sub" id="kpi-total-sub">Pageviews in period</span>
+            <span class="kpi-sub">Pageviews in period</span>
           </article>
 
           <article class="glass-card kpi-card reveal-item" style="--stagger: 1;">
@@ -352,7 +388,6 @@
           </article>
         </div>
 
-        <!-- Middle Row: 65% / 35% -->
         <div class="mid-grid">
           <article class="glass-card chart-card reveal-item" style="--stagger: 4;">
             <div class="card-head">
@@ -368,7 +403,10 @@
               <svg id="traffic-chart" viewBox="0 0 720 250" preserveAspectRatio="none" role="img"
                 aria-label="Daily visitors and pageviews area chart"></svg>
               <div class="chart-tooltip is-hidden" id="chart-tooltip"></div>
-              <div class="empty-state is-hidden" id="chart-empty">No data yet</div>
+              <div class="empty-state is-hidden" id="chart-empty">
+                <p>No pageviews recorded in this window</p>
+                <button type="button" class="subtle-btn" data-action="copy-portfolio">Copy Portfolio URL</button>
+              </div>
             </div>
           </article>
 
@@ -383,14 +421,75 @@
           </article>
         </div>
 
-        <!-- Bottom Row: 60% / 40% -->
-        <div class="bottom-grid">
+        <!-- 3-Card Bottom Row matching reference -->
+        <div class="overview-bottom-tri">
           <article class="glass-card table-card reveal-item" style="--stagger: 6;">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Recent Visitors</h2>
-                <p class="card-subtitle">Latest privacy-safe pageviews</p>
+                <h2 class="card-title">Recent Activity</h2>
+                <p class="card-subtitle">Latest interactions</p>
               </div>
+            </div>
+            <div class="compact-list" id="overview-recent-activity"></div>
+          </article>
+
+          <article class="glass-card bars-card reveal-item" style="--stagger: 7;">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Projects Health</h2>
+                <p class="card-subtitle">Uptime &amp; performance</p>
+              </div>
+              <button type="button" class="subtle-btn" data-jump-tab="uptime">Uptime &rarr;</button>
+            </div>
+            <div class="compact-list" id="overview-projects-health"></div>
+          </article>
+
+          <article class="glass-card bars-card reveal-item" style="--stagger: 8;">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Quick Actions</h2>
+                <p class="card-subtitle">Common administrative tasks</p>
+              </div>
+            </div>
+            <div class="quick-actions-grid">
+              <button type="button" class="quick-action-btn" data-jump-tab="utm">+ Create UTM Link</button>
+              <button type="button" class="quick-action-btn" data-jump-tab="leads">Open Leads Pipeline</button>
+              <button type="button" class="quick-action-btn" id="quick-send-digest">Send Test Digest</button>
+              <button type="button" class="quick-action-btn quick-action-btn--warn" data-jump-tab="settings">Clear Test Data</button>
+            </div>
+            <p class="quick-action-status" id="quick-action-status" aria-live="polite"></p>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 2: LIVE VISITORS -->
+      <section class="tab-panel" id="tab-live" aria-label="Live visitors">
+        <div class="kpi-grid kpi-grid--three">
+          <article class="glass-card kpi-card">
+            <span class="kpi-label">Active Sessions (5m)</span>
+            <div class="kpi-row"><span class="kpi-value" id="live-kpi-count">0</span><span class="kpi-pill">Live</span></div>
+            <span class="kpi-sub">Visible tab heartbeats</span>
+          </article>
+          <article class="glass-card kpi-card">
+            <span class="kpi-label">Devices Active</span>
+            <div class="kpi-row"><span class="kpi-value" id="live-kpi-devices">&mdash;</span></div>
+            <span class="kpi-sub">Desktop vs Mobile</span>
+          </article>
+          <article class="glass-card kpi-card">
+            <span class="kpi-label">Primary Live Source</span>
+            <div class="kpi-row"><span class="kpi-value kpi-value--sm" id="live-kpi-source">&mdash;</span></div>
+            <span class="kpi-sub">Top active referrer</span>
+          </article>
+        </div>
+
+        <div class="two-col-wide">
+          <article class="glass-card table-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Active Visitor Sessions</h2>
+                <p class="card-subtitle">Auto-refreshes every 30 seconds</p>
+              </div>
+              <button type="button" class="subtle-btn" id="refresh-live-btn">Refresh</button>
             </div>
             <div class="table-scroll">
               <table class="data-table">
@@ -399,55 +498,147 @@
                     <th>LOCATION</th>
                     <th>SOURCE</th>
                     <th>DEVICE</th>
-                    <th>PAGE</th>
-                    <th class="col-right">TIME</th>
+                    <th>SECTION / PAGE</th>
+                    <th class="col-right">LAST PING</th>
                   </tr>
                 </thead>
-                <tbody id="recent-visitors-body"></tbody>
+                <tbody id="live-visitors-body"></tbody>
               </table>
             </div>
           </article>
 
-          <article class="glass-card bars-card reveal-item" style="--stagger: 7;">
+          <article class="glass-card bars-card">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Project &amp; Link Clicks</h2>
-                <p class="card-subtitle">Clicks &amp; engagement</p>
+                <h2 class="card-title">Live Event Timeline</h2>
+                <p class="card-subtitle">Last 60 minutes</p>
               </div>
             </div>
-            <div class="bars-list" id="clicks-bars"></div>
+            <div class="compact-list" id="live-timeline-list"></div>
           </article>
         </div>
       </section>
 
-      <!-- TAB 2: LIVE VISITORS -->
-      <section class="tab-panel" id="tab-live" aria-label="Live visitors">
-        <article class="glass-card table-card">
-          <div class="card-head">
-            <div>
-              <h2 class="card-title">Active Sessions (Last 5 Minutes)</h2>
-              <p class="card-subtitle">Auto-refreshes every 30 seconds</p>
+      <!-- TAB 3: FUNNEL & SPEED -->
+      <section class="tab-panel" id="tab-funnel" aria-label="Conversion funnel and speed">
+        <div class="mid-grid">
+          <article class="glass-card bars-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Conversion Funnel</h2>
+                <p class="card-subtitle">Visit &rarr; Engagement &rarr; Submission</p>
+              </div>
             </div>
-            <button type="button" class="subtle-btn" id="refresh-live-btn">Refresh</button>
-          </div>
-          <div class="table-scroll">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>LOCATION</th>
-                  <th>SOURCE</th>
-                  <th>DEVICE</th>
-                  <th>CURRENT PAGE</th>
-                  <th class="col-right">LAST PING</th>
-                </tr>
-              </thead>
-              <tbody id="live-visitors-body"></tbody>
-            </table>
-          </div>
-        </article>
+            <div class="bars-list" id="funnel-steps-list"></div>
+          </article>
+
+          <article class="glass-card bars-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Real-Visitor LCP &amp; CV</h2>
+                <p class="card-subtitle">Largest Contentful Paint &amp; Resume downloads</p>
+              </div>
+              <span class="status-badge" id="lcp-rating-pill">No data</span>
+            </div>
+            <div class="lcp-stats-grid">
+              <div class="split-box">
+                <span class="split-label">P75 LCP</span>
+                <span class="split-num" id="lcp-p75">&mdash;</span>
+              </div>
+              <div class="split-box">
+                <span class="split-label">Average LCP</span>
+                <span class="split-num" id="lcp-avg">&mdash;</span>
+              </div>
+              <div class="split-box">
+                <span class="split-label">Resume Downloads</span>
+                <span class="split-num" id="resume-downloads-count">0</span>
+              </div>
+              <div class="split-box">
+                <span class="split-label">CV Views</span>
+                <span class="split-num" id="resume-views-count">0</span>
+              </div>
+            </div>
+            <p class="card-subtitle" id="lcp-samples-meta">0 speed samples recorded</p>
+          </article>
+        </div>
+
+        <div class="two-col-equal">
+          <article class="glass-card bars-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Scroll Depth</h2>
+                <p class="card-subtitle">Session milestones reached</p>
+              </div>
+            </div>
+            <div class="bars-list" id="scroll-depth-bars"></div>
+          </article>
+
+          <article class="glass-card table-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Section Views &amp; Dwell Time</h2>
+                <p class="card-subtitle">Portfolio engagement by section</p>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>SECTION</th>
+                    <th class="col-right">VIEWS</th>
+                    <th class="col-right">AVG DWELL</th>
+                  </tr>
+                </thead>
+                <tbody id="section-dwell-body"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+
+        <div class="three-col-grid">
+          <article class="glass-card bars-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Devices &amp; Browsers</h2>
+                <p class="card-subtitle">Client breakdown</p>
+              </div>
+            </div>
+            <div class="bars-list" id="funnel-devices-bars"></div>
+          </article>
+
+          <article class="glass-card bars-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Operating Systems</h2>
+                <p class="card-subtitle">Platform split</p>
+              </div>
+            </div>
+            <div class="bars-list" id="funnel-os-bars"></div>
+          </article>
+
+          <article class="glass-card table-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Cities &amp; Countries</h2>
+                <p class="card-subtitle">Vercel Edge geo</p>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>LOCATION</th>
+                    <th class="col-right">VIEWS</th>
+                  </tr>
+                </thead>
+                <tbody id="funnel-locations-body"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
       </section>
 
-      <!-- TAB 3: PROJECTS -->
+      <!-- TAB 4: PROJECTS -->
       <section class="tab-panel" id="tab-projects" aria-label="Project clicks breakdown">
         <div class="projects-analytics-grid" id="projects-breakdown-grid"></div>
         <article class="glass-card bars-card engagement-card">
@@ -461,13 +652,62 @@
         </article>
       </section>
 
-      <!-- TAB 4: REFERRERS -->
+      <!-- TAB 5: REFERRERS -->
       <section class="tab-panel" id="tab-referrers" aria-label="Referrers and UTM sources">
+        <div class="two-col-equal">
+          <article class="glass-card bars-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Top Referrer Sources</h2>
+                <p class="card-subtitle">Share of portfolio traffic</p>
+              </div>
+            </div>
+            <div class="bars-list" id="ref-sources-bars"></div>
+          </article>
+
+          <article class="glass-card bars-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Channel Grouping</h2>
+                <p class="card-subtitle">Direct vs Search vs Social</p>
+              </div>
+            </div>
+            <div class="bars-list" id="ref-channels-bars"></div>
+            <div class="context-cta is-hidden" id="ref-social-prompt">
+              <span>No social traffic tracked yet. Tag your profile links with UTM parameters.</span>
+              <button type="button" class="subtle-btn" data-jump-tab="utm">Open UTM Builder</button>
+            </div>
+          </article>
+        </div>
+
         <article class="glass-card table-card">
           <div class="card-head">
             <div>
-              <h2 class="card-title">Referrer &amp; UTM Attribution</h2>
-              <p class="card-subtitle">Full source, hostname, and campaign breakdown</p>
+              <h2 class="card-title">Top UTM Campaigns</h2>
+              <p class="card-subtitle">Campaign performance from tagged links</p>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>UTM SOURCE</th>
+                  <th>UTM MEDIUM</th>
+                  <th>UTM CAMPAIGN</th>
+                  <th class="col-right">VISITS</th>
+                  <th class="col-right">UNIQUE</th>
+                </tr>
+              </thead>
+              <tbody id="utm-campaigns-body"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="glass-card table-card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Full Referrer Attribution Log</h2>
+              <p class="card-subtitle">Raw referrer hostnames &amp; UTM tags</p>
             </div>
           </div>
           <div class="table-scroll">
@@ -489,38 +729,228 @@
         </article>
       </section>
 
-      <!-- TAB 5: LEADS -->
-      <section class="tab-panel" id="tab-leads" aria-label="Contact form leads">
+      <!-- TAB 6: UTM BUILDER -->
+      <section class="tab-panel" id="tab-utm" aria-label="UTM link builder">
+        <div class="two-col-equal">
+          <article class="glass-card settings-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Tagged Link Generator</h2>
+                <p class="card-subtitle">Track exact clicks from social bios, resumes, and outreach</p>
+              </div>
+            </div>
+
+            <div class="utm-form-grid">
+              <div class="login-field">
+                <label for="utm-base-url">Destination Page</label>
+                <select id="utm-base-url" class="glass-select">
+                  <option value="https://sukirat-portfolio.vercel.app/">Portfolio Homepage (/)</option>
+                  <option value="https://sukirat-portfolio.vercel.app/#projects">Selected Works (#projects)</option>
+                  <option value="https://sukirat-portfolio.vercel.app/#contact">Contact Section (#contact)</option>
+                </select>
+              </div>
+
+              <div class="login-field">
+                <label>Source Presets (utm_source)</label>
+                <div class="chip-row" id="utm-source-chips">
+                  <button type="button" class="chip-btn is-active" data-utm-src="linkedin">linkedin</button>
+                  <button type="button" class="chip-btn" data-utm-src="github">github</button>
+                  <button type="button" class="chip-btn" data-utm-src="instagram">instagram</button>
+                  <button type="button" class="chip-btn" data-utm-src="resume">resume</button>
+                </div>
+                <input id="utm-source-input" type="text" value="linkedin" placeholder="e.g. linkedin" />
+              </div>
+
+              <div class="utm-two-fields">
+                <div class="login-field">
+                  <label for="utm-medium-input">Medium (utm_medium)</label>
+                  <input id="utm-medium-input" type="text" value="social" placeholder="social / pdf / outreach" />
+                </div>
+                <div class="login-field">
+                  <label for="utm-campaign-input">Campaign (utm_campaign)</label>
+                  <input id="utm-campaign-input" type="text" value="profile" placeholder="profile / featured / cv_2026" />
+                </div>
+              </div>
+
+              <div class="utm-preview-box">
+                <span class="meta-key">Generated Tracking URL</span>
+                <code class="utm-preview-url" id="utm-preview-url"></code>
+                <button type="button" class="gold-btn utm-copy-btn" id="utm-copy-btn">Copy Tagged URL</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="glass-card settings-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Ready-to-Use Preset Links</h2>
+                <p class="card-subtitle">One-click copy for your public channels</p>
+              </div>
+            </div>
+            <div class="preset-links-list" id="utm-presets-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 7: LEADS CRM -->
+      <section class="tab-panel" id="tab-leads" aria-label="Contact form leads pipeline">
+        <div class="kpi-grid kpi-grid--five">
+          <article class="glass-card kpi-card kpi-card--compact">
+            <span class="kpi-label">All Leads</span>
+            <span class="kpi-value" id="leads-stat-all">0</span>
+          </article>
+          <article class="glass-card kpi-card kpi-card--compact">
+            <span class="kpi-label">New</span>
+            <span class="kpi-value" id="leads-stat-new">0</span>
+          </article>
+          <article class="glass-card kpi-card kpi-card--compact">
+            <span class="kpi-label">Replied</span>
+            <span class="kpi-value" id="leads-stat-replied">0</span>
+          </article>
+          <article class="glass-card kpi-card kpi-card--compact">
+            <span class="kpi-label">In Discussion</span>
+            <span class="kpi-value" id="leads-stat-discussion">0</span>
+          </article>
+          <article class="glass-card kpi-card kpi-card--compact">
+            <span class="kpi-label">Closed</span>
+            <span class="kpi-value" id="leads-stat-closed">0</span>
+          </article>
+        </div>
+
+        <div class="glass-card crm-toolbar">
+          <div class="chip-row" id="leads-status-filters">
+            <button type="button" class="chip-btn is-active" data-lead-filter="">All</button>
+            <button type="button" class="chip-btn" data-lead-filter="new">New</button>
+            <button type="button" class="chip-btn" data-lead-filter="replied">Replied</button>
+            <button type="button" class="chip-btn" data-lead-filter="in_discussion">In Discussion</button>
+            <button type="button" class="chip-btn" data-lead-filter="closed">Closed</button>
+          </div>
+          <button type="button" class="subtle-btn" id="leads-export-csv-btn">Export Leads CSV</button>
+        </div>
+
+        <div class="leads-cards-list" id="leads-cards-list"></div>
+      </section>
+
+      <!-- TAB 8: UPTIME -->
+      <section class="tab-panel" id="tab-uptime" aria-label="Allowlisted live site uptime">
+        <div class="kpi-grid kpi-grid--three">
+          <article class="glass-card kpi-card">
+            <span class="kpi-label">Monitored Sites</span>
+            <div class="kpi-row"><span class="kpi-value" id="uptime-total">4</span></div>
+            <span class="kpi-sub">Strict server allowlist</span>
+          </article>
+          <article class="glass-card kpi-card">
+            <span class="kpi-label">Healthy</span>
+            <div class="kpi-row"><span class="kpi-value" id="uptime-healthy">&mdash;</span><span class="kpi-pill" id="uptime-status-pill">Unchecked</span></div>
+            <span class="kpi-sub">HTTP &lt; 400 &amp; fast response</span>
+          </article>
+          <article class="glass-card kpi-card">
+            <span class="kpi-label">Avg Latency</span>
+            <div class="kpi-row"><span class="kpi-value" id="uptime-avg-latency">&mdash;</span></div>
+            <span class="kpi-sub">Across live endpoints</span>
+          </article>
+        </div>
+
+        <div class="uptime-bar">
+          <p class="card-subtitle" id="uptime-last-checked">Click Check All Now to probe your live portfolio and projects.</p>
+          <button type="button" class="gold-btn uptime-check-btn" id="uptime-check-now">Check All Now</button>
+        </div>
+
+        <div class="uptime-sites-grid" id="uptime-sites-grid"></div>
+
         <article class="glass-card table-card">
           <div class="card-head">
             <div>
-              <h2 class="card-title">Contact Form Submissions</h2>
-              <p class="card-subtitle">Stored safely in MongoDB alongside Telegram alert status</p>
+              <h2 class="card-title">Recent Uptime Check History</h2>
+              <p class="card-subtitle">Session check log (2-minute response cache)</p>
             </div>
           </div>
           <div class="table-scroll">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>VISITOR</th>
-                  <th>SUBJECT &amp; MESSAGE</th>
+                  <th>SITE</th>
                   <th>STATUS</th>
-                  <th>SUBMITTED</th>
-                  <th class="col-right">ACTIONS</th>
+                  <th>HTTP CODE</th>
+                  <th class="col-right">LATENCY</th>
+                  <th class="col-right">CHECKED</th>
                 </tr>
               </thead>
-              <tbody id="leads-body"></tbody>
+              <tbody id="uptime-history-body"></tbody>
             </table>
           </div>
         </article>
       </section>
 
-      <!-- TAB 6: SETTINGS -->
+      <!-- TAB 9: SECURITY -->
+      <section class="tab-panel" id="tab-security" aria-label="Admin security and sessions">
+        <div class="kpi-grid kpi-grid--three">
+          <article class="glass-card kpi-card">
+            <span class="kpi-label">2FA Email OTP</span>
+            <div class="kpi-row"><span class="kpi-value kpi-value--sm" id="sec-otp-status">Active</span><span class="kpi-pill">Enforced</span></div>
+            <span class="kpi-sub">Resend server-side challenge</span>
+          </article>
+          <article class="glass-card kpi-card">
+            <span class="kpi-label">Active Devices</span>
+            <div class="kpi-row"><span class="kpi-value" id="sec-sessions-count">0</span></div>
+            <span class="kpi-sub">Signed JWT sessions</span>
+          </article>
+          <article class="glass-card kpi-card">
+            <span class="kpi-label">Token Version</span>
+            <div class="kpi-row"><span class="kpi-value" id="sec-token-version">v1</span></div>
+            <span class="kpi-sub">Instant global revocation</span>
+          </article>
+        </div>
+
+        <div class="two-col-equal">
+          <article class="glass-card bars-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Active Sessions</h2>
+                <p class="card-subtitle">Browser &amp; device fingerprints (no raw IPs stored)</p>
+              </div>
+              <button type="button" class="danger-btn" id="logout-all-btn">Logout All Devices</button>
+            </div>
+            <div class="compact-list" id="security-sessions-list"></div>
+          </article>
+
+          <article class="glass-card table-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Login Audit Log</h2>
+                <p class="card-subtitle">90-day security trail</p>
+              </div>
+            </div>
+            <div class="chip-row chip-row--compact" id="security-audit-filters">
+              <button type="button" class="chip-btn is-active" data-audit-filter="">All</button>
+              <button type="button" class="chip-btn" data-audit-filter="login_success">Login</button>
+              <button type="button" class="chip-btn" data-audit-filter="wrong_password">Wrong Pass</button>
+              <button type="button" class="chip-btn" data-audit-filter="wrong_otp">Wrong OTP</button>
+              <button type="button" class="chip-btn" data-audit-filter="otp_resent">Resent</button>
+              <button type="button" class="chip-btn" data-audit-filter="logout_all">Revoked</button>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>EVENT</th>
+                    <th>DEVICE</th>
+                    <th class="col-right">TIME</th>
+                  </tr>
+                </thead>
+                <tbody id="security-audit-body"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 10: SETTINGS -->
       <section class="tab-panel" id="tab-settings" aria-label="Analytics settings">
         <div class="settings-grid">
           <article class="glass-card settings-card">
-            <h2 class="card-title">Active Admin Session</h2>
-            <p class="card-subtitle">Protected by HttpOnly Strict JWT cookie</p>
+            <h2 class="card-title">Session, Privacy &amp; App</h2>
+            <p class="card-subtitle">HttpOnly Strict cookie, self-tracking filter, and standalone PWA access</p>
             <div class="settings-meta">
               <div class="meta-row">
                 <span class="meta-key">Authenticated As</span>
@@ -531,14 +961,7 @@
                 <span class="meta-val">12 hours</span>
               </div>
             </div>
-            <button type="button" class="gold-btn settings-logout" id="settings-logout">Sign Out</button>
-          </article>
 
-          <article class="glass-card settings-card">
-            <h2 class="card-title">Browser Privacy Exclusion</h2>
-            <p class="card-subtitle">
-              Exclude your own visits on this browser from being counted in public analytics.
-            </p>
             <div class="toggle-row">
               <div>
                 <span class="toggle-title">Exclude my own browser</span>
@@ -549,9 +972,119 @@
                 <span class="switch-thumb"></span>
               </button>
             </div>
+
+            <div class="pwa-note-box">
+              <strong>Install App (PWA):</strong> Use your browser menu (&ldquo;Install Sukirat Studio Analytics&rdquo; or &ldquo;Add to Home Screen&rdquo;) to launch directly in standalone obsidian mode without offline auth caching.
+            </div>
+          </article>
+
+          <article class="glass-card settings-card">
+            <h2 class="card-title">Alerts &amp; Email Automation</h2>
+            <p class="card-subtitle">Configure Telegram instant lead pings and optional visitor auto-replies</p>
+
+            <div class="toggle-row">
+              <div>
+                <span class="toggle-title">Telegram Lead Alerts</span>
+                <span class="toggle-desc">Send instant Bot notifications when a contact form is submitted</span>
+              </div>
+              <button type="button" class="switch-btn" id="toggle-telegram-alerts" role="switch" aria-checked="true">
+                <span class="switch-thumb"></span>
+              </button>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <span class="toggle-title">Auto-Thank-You Email</span>
+                <span class="toggle-desc">Email visitor confirmation on contact submit</span>
+              </div>
+              <button type="button" class="switch-btn" id="toggle-auto-thankyou" role="switch" aria-checked="false">
+                <span class="switch-thumb"></span>
+              </button>
+            </div>
+
+            <p class="setup-note" id="email-replies-env-note">
+              Email replies &amp; visitor auto-thank-you emails require verifying a custom sender domain in Resend and setting <code>LEAD_EMAIL_REPLIES_ENABLED=true</code>.
+            </p>
+          </article>
+
+          <article class="glass-card settings-card">
+            <h2 class="card-title">Weekly Digest Schedule</h2>
+            <p class="card-subtitle">Automated email summary delivered every Sunday at 04:00 UTC (~09:30 AM IST)</p>
+            <div class="settings-meta">
+              <div class="meta-row">
+                <span class="meta-key">Cron Schedule</span>
+                <span class="meta-val">0 4 * * 0 (Sundays)</span>
+              </div>
+              <div class="meta-row">
+                <span class="meta-key">Recipient</span>
+                <span class="meta-val">ADMIN_EMAIL (via Resend)</span>
+              </div>
+            </div>
+            <button type="button" class="gold-btn settings-logout" id="send-test-digest-btn">Send Test Digest Now</button>
+            <p class="otp-status" id="digest-status-msg" aria-live="polite"></p>
+          </article>
+
+          <article class="glass-card settings-card settings-card--danger">
+            <h2 class="card-title">Danger Zone &mdash; Clear Test Data</h2>
+            <p class="card-subtitle">Deletes analytics pageviews, sessions, scroll, and speed telemetry only. Never deletes Leads or Security Audit Logs.</p>
+            <div class="clear-data-box">
+              <input id="clear-data-confirm-input" type="text" placeholder='Type "CLEAR" to confirm'
+                aria-label="Type CLEAR to confirm" />
+              <button type="button" class="danger-btn" id="clear-analytics-btn">Clear Analytics Data</button>
+            </div>
+            <p class="quick-action-status" id="clear-data-status" aria-live="polite"></p>
           </article>
         </div>
       </section>
+    </div>
+  </div>
+
+  <!-- Ctrl+K Command Palette Modal -->
+  <div class="studio-modal-backdrop is-hidden" id="cmd-palette-modal" role="dialog" aria-modal="true"
+    aria-label="Command palette">
+    <div class="studio-modal glass-card cmd-modal">
+      <div class="cmd-input-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" stroke-linecap="round" />
+        </svg>
+        <input id="cmd-palette-input" type="text" placeholder="Jump to tab, change date range, export CSV..."
+          autocomplete="off" />
+        <button type="button" class="kbd-pill" id="cmd-palette-close">Esc</button>
+      </div>
+      <div class="cmd-results" id="cmd-palette-results"></div>
+    </div>
+  </div>
+
+  <!-- Lead Email Reply Modal -->
+  <div class="studio-modal-backdrop is-hidden" id="reply-modal" role="dialog" aria-modal="true"
+    aria-label="Reply to lead via email">
+    <div class="studio-modal glass-card reply-modal-card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Reply via Email</h2>
+          <p class="card-subtitle" id="reply-modal-recipient"></p>
+        </div>
+        <button type="button" class="sidebar-close is-inline" id="reply-modal-close" aria-label="Close">&times;</button>
+      </div>
+      <p class="setup-note is-hidden" id="reply-modal-disabled-note">
+        Outgoing lead replies are disabled. Verify your custom sender domain in Resend and set <code>LEAD_EMAIL_REPLIES_ENABLED=true</code>.
+      </p>
+      <form id="reply-modal-form" class="login-form">
+        <div class="login-field">
+          <label for="reply-subject">Subject</label>
+          <input id="reply-subject" type="text" required />
+        </div>
+        <div class="login-field">
+          <label for="reply-body">Message</label>
+          <textarea id="reply-body" rows="5" class="glass-textarea" placeholder="Write your response..." required></textarea>
+        </div>
+        <p class="login-error" id="reply-modal-error" role="alert"></p>
+        <div class="reply-modal-actions">
+          <button type="button" class="subtle-btn" id="reply-modal-cancel">Cancel</button>
+          <button type="submit" class="gold-btn reply-send-btn" id="reply-modal-submit">Send Reply</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -559,4 +1092,3 @@
 </body>
 
 </html>
-
