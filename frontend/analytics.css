@@ -386,6 +386,367 @@ body {
 }
 
 /* =========================================================
+   TWO-FACTOR VERIFICATION (LIQUID GLASS OTP)
+   ========================================================= */
+.otp-email-highlight {
+  color: var(--text-ivory);
+  font-weight: 600;
+}
+
+.otp-svg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.otp-liquid-stage {
+  position: relative;
+  width: 100%;
+  height: 84px;
+  margin-bottom: 0.35rem;
+  border-radius: 16px;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.otp-liquid-canvas {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Fallback CSS + SVG Gooey Melt Stage */
+.otp-fallback-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.otp-gooey-layer {
+  position: absolute;
+  inset: 0;
+  filter: url(#otp-gooey-filter);
+}
+
+.otp-fb-slot,
+.otp-fb-circle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(20, 17, 14, 0.88);
+  border: 1px solid rgba(212, 184, 134, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(243, 237, 224, 0.18),
+    0 0 14px rgba(201, 169, 110, 0.14);
+  will-change: transform, width, height, opacity;
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .otp-fb-slot,
+  .otp-fb-circle {
+    background: rgba(22, 19, 16, 0.72);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(16px) saturate(140%);
+  }
+}
+
+.otp-fb-circle {
+  opacity: 0;
+  border-radius: 50%;
+}
+
+.otp-fb-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(214, 184, 124, 0.18);
+  border-top-color: var(--gold-bright);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.otp-fallback-stage.is-verifying .otp-fb-ring {
+  opacity: 1;
+  animation: otpRingSpin 1s linear infinite;
+}
+
+.otp-fallback-stage.is-success .otp-fb-ring {
+  opacity: 1;
+  border-color: rgba(52, 211, 153, 0.4);
+  box-shadow: 0 0 16px rgba(52, 211, 153, 0.22);
+  transition: opacity 0.35s ease, border-color 0.45s ease, box-shadow 0.45s ease;
+  animation: none;
+}
+
+.otp-fallback-stage.is-success .otp-fb-circle {
+  border-color: rgba(52, 211, 153, 0.4);
+  box-shadow:
+    inset 0 1px 0 rgba(243, 237, 224, 0.16),
+    0 0 16px rgba(52, 211, 153, 0.2);
+  transition: border-color 0.45s ease, box-shadow 0.45s ease;
+}
+
+.otp-fallback-stage.is-error .otp-fb-slot,
+.otp-fallback-stage.is-error .otp-fb-circle {
+  border-color: rgba(216, 88, 82, 0.75);
+  box-shadow: 0 0 18px rgba(216, 88, 82, 0.28);
+}
+
+@keyframes otpRingSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.otp-fb-beam {
+  position: absolute;
+  bottom: 15px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--gold-bright), transparent);
+  box-shadow: 0 0 10px rgba(214, 184, 124, 0.55);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.otp-fb-cursor {
+  position: absolute;
+  bottom: 24px;
+  width: 14px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--gold-bright);
+  box-shadow: 0 0 8px rgba(214, 184, 124, 0.7);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Crisp HTML Digit & Checkmark Layer */
+.otp-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.otp-slots-overlay {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.otp-slot-cell {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+}
+
+.otp-char {
+  display: inline-block;
+  font-family: var(--font-sans);
+  font-size: 1.38rem;
+  font-weight: 600;
+  color: var(--text-ivory);
+  letter-spacing: 0;
+  opacity: 0;
+  transform: scale(0.7) translateY(4px);
+  transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
+}
+
+.otp-slot-cell.has-char .otp-char {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+
+.otp-liquid-stage.is-verifying .otp-char,
+.otp-liquid-stage.is-success .otp-char {
+  opacity: 0;
+  transform: scale(0.72);
+}
+
+.otp-liquid-stage.is-error .otp-char {
+  color: #efb2ae;
+}
+
+.otp-check-badge {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 30px;
+  height: 30px;
+  transform: translate(-50%, -50%) scale(0.9);
+  color: #34d399;
+  opacity: 0;
+  transition: opacity 0.25s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.otp-check-svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 8px rgba(52, 211, 153, 0.45));
+}
+
+.otp-check-path {
+  will-change: stroke-dashoffset;
+}
+
+.otp-liquid-stage.is-success .otp-check-badge {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.otp-accessible-input {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  color: transparent;
+  background: transparent;
+  border: 0;
+  outline: none;
+  caret-color: transparent;
+  font-size: 16px;
+  cursor: text;
+}
+
+.otp-accessible-input:disabled {
+  cursor: default;
+}
+
+.otp-verified-label {
+  height: 1.25rem;
+  margin-bottom: 0.25rem;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #6ee7b7;
+  text-shadow: 0 0 10px rgba(52, 211, 153, 0.28);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(6px);
+  transition:
+    opacity 500ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 500ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 500ms;
+}
+
+.otp-verified-label.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  transition:
+    opacity 500ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 500ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0s;
+}
+
+.otp-timer-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.5rem;
+}
+
+.otp-timer {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
+.otp-timer.is-expired {
+  color: #df9a88;
+}
+
+.otp-status {
+  min-height: 1.15rem;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--gold-bright);
+  margin-bottom: 0.25rem;
+}
+
+.otp-status:empty {
+  display: none;
+}
+
+.otp-error-msg {
+  text-align: center;
+  color: #dc7a75;
+  margin-bottom: 0.45rem;
+}
+
+.otp-actions-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.78rem;
+  margin-top: 0.65rem;
+}
+
+.otp-resend-btn {
+  padding: 0.48rem 1.2rem;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 184, 134, 0.28);
+  background: rgba(201, 169, 110, 0.08);
+  color: var(--gold-bright);
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.22s ease, background-color 0.22s ease, color 0.22s ease;
+}
+
+.otp-resend-btn:hover:not(:disabled) {
+  border-color: var(--gold-bright);
+  background: rgba(201, 169, 110, 0.18);
+}
+
+.otp-resend-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  color: var(--text-muted);
+  border-color: rgba(212, 184, 134, 0.14);
+  background: transparent;
+}
+
+.otp-back-link {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  transition: color 0.2s ease;
+}
+
+.otp-back-link:hover {
+  color: var(--text-ivory);
+}
+
+/* =========================================================
    DASHBOARD SHELL & SIDEBAR
    ========================================================= */
 .dashboard-shell {
@@ -1275,6 +1636,20 @@ body {
   }
 }
 
+@media (max-width: 480px) {
+  .login-card {
+    padding: 1.85rem 1.25rem;
+  }
+
+  .otp-liquid-stage {
+    height: 76px;
+  }
+
+  .otp-char {
+    font-size: 1.22rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .orb,
   .online-dot,
@@ -1293,6 +1668,14 @@ body {
   .project-stat-card::after,
   .settings-card::after {
     display: none;
+  }
+
+  .otp-char,
+  .otp-check-badge,
+  .otp-check-path,
+  .otp-verified-label {
+    transition-duration: 0.08s !important;
+    transition-delay: 0s !important;
   }
 }
 

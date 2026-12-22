@@ -31,48 +31,149 @@
     </div>
   </div>
 
-  <!-- Admin Login View (shown when unauthenticated) -->
+  <!-- Admin Login & 2FA View (shown when unauthenticated) -->
   <main class="login-screen is-hidden" id="login-screen" aria-label="Admin login">
     <section class="login-card glass-card">
-      <div class="login-brand">
-        <span class="brand-mark" aria-hidden="true">S</span>
-        <span class="login-kicker">Private Studio Access</span>
+      <div id="credentials-view">
+        <div class="login-brand">
+          <span class="brand-mark" aria-hidden="true">S</span>
+          <span class="login-kicker">Private Studio Access</span>
+        </div>
+
+        <h1 class="editorial-title login-title">
+          <span>PORTFOLIO</span>
+          <span class="gold">ANALYTICS</span>
+        </h1>
+        <p class="login-subtitle">Authenticate with your administrator credentials to inspect metrics and enquiries.</p>
+
+        <form id="login-form" class="login-form" novalidate>
+          <div class="login-field">
+            <label for="login-email">Admin Email</label>
+            <input id="login-email" name="email" type="email" autocomplete="username" placeholder="admin@domain.com"
+              required />
+          </div>
+
+          <div class="login-field">
+            <label for="login-password">Password</label>
+            <div class="password-wrap">
+              <input id="login-password" name="password" type="password" autocomplete="current-password"
+                placeholder="Enter password" required />
+              <button type="button" class="toggle-password" id="toggle-password" aria-label="Show password"
+                aria-pressed="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                  <path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z" />
+                  <circle cx="12" cy="12" r="2.8" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <p class="login-error" id="login-error" role="alert"></p>
+
+          <button type="submit" class="gold-btn" id="login-submit">
+            <span id="login-submit-label">Sign In</span>
+          </button>
+        </form>
       </div>
 
-      <h1 class="editorial-title login-title">
-        <span>PORTFOLIO</span>
-        <span class="gold">ANALYTICS</span>
-      </h1>
-      <p class="login-subtitle">Authenticate with your administrator credentials to inspect metrics and enquiries.</p>
-
-      <form id="login-form" class="login-form" novalidate>
-        <div class="login-field">
-          <label for="login-email">Admin Email</label>
-          <input id="login-email" name="email" type="email" autocomplete="username" placeholder="admin@domain.com"
-            required />
+      <div id="otp-view" class="is-hidden" aria-label="Two-factor verification">
+        <div class="login-brand">
+          <span class="brand-mark" aria-hidden="true">S</span>
+          <span class="login-kicker">TWO-FACTOR VERIFICATION</span>
         </div>
 
-        <div class="login-field">
-          <label for="login-password">Password</label>
-          <div class="password-wrap">
-            <input id="login-password" name="password" type="password" autocomplete="current-password"
-              placeholder="Enter password" required />
-            <button type="button" class="toggle-password" id="toggle-password" aria-label="Show password"
-              aria-pressed="false">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                <path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z" />
-                <circle cx="12" cy="12" r="2.8" />
-              </svg>
+        <h1 class="editorial-title login-title">
+          <span>VERIFY</span>
+          <span class="gold">ACCESS</span>
+        </h1>
+        <p class="login-subtitle">
+          Enter the 6-digit security code sent to
+          <strong class="otp-email-highlight" id="otp-masked-email"></strong>.
+        </p>
+
+        <form id="otp-form" class="login-form" novalidate>
+          <!-- SVG Gooey Melt Filter (used automatically when WebGL fallback is active) -->
+          <svg class="otp-svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+            <defs>
+              <filter id="otp-gooey-filter">
+                <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="blur" />
+                <feColorMatrix in="blur" mode="matrix"
+                  values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7" result="goo" />
+                <feComposite in="SourceGraphic" in2="goo" operator="atop" />
+              </filter>
+            </defs>
+          </svg>
+
+          <div class="otp-liquid-stage" id="otp-liquid-stage">
+            <!-- Primary WebGL Liquid Glass Shader Canvas -->
+            <canvas id="otp-liquid-canvas" class="otp-liquid-canvas" aria-hidden="true"></canvas>
+
+            <!-- Automatic CSS + SVG Gooey Fallback -->
+            <div id="otp-fallback-stage" class="otp-fallback-stage is-hidden" aria-hidden="true">
+              <div class="otp-gooey-layer" id="otp-gooey-layer">
+                <span class="otp-fb-slot" data-fb-idx="0"></span>
+                <span class="otp-fb-slot" data-fb-idx="1"></span>
+                <span class="otp-fb-slot" data-fb-idx="2"></span>
+                <span class="otp-fb-slot" data-fb-idx="3"></span>
+                <span class="otp-fb-slot" data-fb-idx="4"></span>
+                <span class="otp-fb-slot" data-fb-idx="5"></span>
+                <span class="otp-fb-circle" id="otp-fb-circle"></span>
+              </div>
+              <span class="otp-fb-ring" id="otp-fb-ring"></span>
+              <span class="otp-fb-beam" id="otp-fb-beam"></span>
+              <span class="otp-fb-cursor" id="otp-fb-cursor"></span>
+            </div>
+
+            <!-- Crisp HTML Digit & Success Overlay -->
+            <div class="otp-overlay" id="otp-overlay" aria-hidden="true">
+              <div class="otp-slots-overlay" id="otp-slots-overlay">
+                <span class="otp-slot-cell" data-slot="0"><span class="otp-char"></span></span>
+                <span class="otp-slot-cell" data-slot="1"><span class="otp-char"></span></span>
+                <span class="otp-slot-cell" data-slot="2"><span class="otp-char"></span></span>
+                <span class="otp-slot-cell" data-slot="3"><span class="otp-char"></span></span>
+                <span class="otp-slot-cell" data-slot="4"><span class="otp-char"></span></span>
+                <span class="otp-slot-cell" data-slot="5"><span class="otp-char"></span></span>
+              </div>
+
+              <div class="otp-check-badge" id="otp-check-badge">
+                <svg id="otp-check-svg" class="otp-check-svg" viewBox="0 0 32 32" fill="none"
+                  stroke="url(#otp-check-grad)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <defs>
+                    <linearGradient id="otp-check-grad" x1="6" y1="22" x2="26" y2="10" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stop-color="#6ee7b7" />
+                      <stop offset="100%" stop-color="#10b981" />
+                    </linearGradient>
+                  </defs>
+                  <path id="otp-check-path" class="otp-check-path" d="M8.5 16.8 13.6 21.8 23.8 11.2" />
+                </svg>
+              </div>
+            </div>
+
+            <!-- Single Transparent Accessible Input (Supports Typing, Paste, Backspace, One-Time-Code Autofill) -->
+            <input id="otp-hidden-input" class="otp-accessible-input" type="text" inputmode="numeric"
+              pattern="[0-9]*" autocomplete="one-time-code" maxlength="6"
+              aria-label="Enter 6-digit verification code" />
+          </div>
+
+          <p class="otp-verified-label" id="otp-verified-label" aria-live="polite">Verified</p>
+
+          <div class="otp-timer-row">
+            <span class="otp-timer" id="otp-expiry-timer" aria-live="polite">Code expires in 05:00</span>
+          </div>
+
+          <p class="otp-status" id="otp-status" role="status" aria-live="polite"></p>
+          <p class="login-error otp-error-msg" id="otp-error" role="alert"></p>
+
+          <div class="otp-actions-row">
+            <button type="button" class="otp-resend-btn" id="otp-resend" disabled>
+              Resend OTP in 45s
+            </button>
+            <button type="button" class="otp-back-link" id="otp-back">
+              Back to Sign In
             </button>
           </div>
-        </div>
-
-        <p class="login-error" id="login-error" role="alert"></p>
-
-        <button type="submit" class="gold-btn" id="login-submit">
-          <span id="login-submit-label">Sign In</span>
-        </button>
-      </form>
+        </form>
+      </div>
     </section>
   </main>
 

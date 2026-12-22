@@ -5,6 +5,7 @@ const rateLimit = require("express-rate-limit");
 const AnalyticsEvent = require("../models/AnalyticsEvent");
 const AnalyticsSession = require("../models/AnalyticsSession");
 const { ensureDatabaseConnected } = require("../utils/db");
+const { createDailyVisitorHash } = require("../utils/ipHash");
 const { getAllowedHosts, extractUrlHost } = require("../middleware/adminAuth");
 
 const router = express.Router();
@@ -59,28 +60,6 @@ function safeDecodeHeader(val, maxLen) {
   } catch (_) {
     return sanitizeText(val, maxLen);
   }
-}
-
-function getClientIp(req) {
-  const forwarded = req.headers["x-forwarded-for"];
-  if (typeof forwarded === "string" && forwarded.trim()) {
-    return forwarded.split(",")[0].trim();
-  }
-  return req.ip || req.socket?.remoteAddress || "0.0.0.0";
-}
-
-function createDailyVisitorHash(req) {
-  const ip = getClientIp(req);
-  const utcDay = new Date().toISOString().slice(0, 10);
-  const salt = (
-    process.env.ANALYTICS_IP_SALT ||
-    process.env.ANALYTICS_JWT_SECRET ||
-    "fallback-dev-salt"
-  ).trim();
-  return crypto
-    .createHash("sha256")
-    .update(`${ip}:${utcDay}:${salt}`)
-    .digest("hex");
 }
 
 function extractLocation(req) {

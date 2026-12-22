@@ -15,6 +15,14 @@ function getAdminConfig() {
   };
 }
 
+function isOtpEnforced() {
+  const flag = String(process.env.ADMIN_OTP_ENABLED || "true").trim().toLowerCase();
+  if (flag === "false" && process.env.NODE_ENV !== "production") {
+    return false;
+  }
+  return true;
+}
+
 function getAllowedHosts(req) {
   const hosts = new Set(["localhost", "127.0.0.1", "sukirat-portfolio.vercel.app"]);
   const reqHost = String(req.headers["x-forwarded-host"] || req.headers.host || "")
@@ -132,6 +140,7 @@ function requireAdminAuth(req, res, next) {
 module.exports = {
   ADMIN_COOKIE_NAME,
   getAdminConfig,
+  isOtpEnforced,
   getAllowedHosts,
   extractUrlHost,
   applyAdminSecurityHeaders,

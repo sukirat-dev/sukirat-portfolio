@@ -8,10 +8,14 @@ const Contact = require("../models/Contact");
 const AnalyticsEvent = require("../models/AnalyticsEvent");
 const AnalyticsSession = require("../models/AnalyticsSession");
 const AdminAuthAttempt = require("../models/AdminAuthAttempt");
+const AdminOtpChallenge = require("../models/AdminOtpChallenge");
 const { ensureDatabaseConnected } = require("../utils/db");
+const { getClientIp, hashDailyIp } = require("../utils/ipHash");
+const { getResendConfig, sendAdminOtpEmail } = require("../services/resendOtp");
 const {
   ADMIN_COOKIE_NAME,
   getAdminConfig,
+  isOtpEnforced,
   requireAdminSecurityHeaders,
   requireSameOriginCsrf,
   requireAdminAuth,
@@ -22,6 +26,13 @@ const router = express.Router();
 const MAX_LOGIN_ATTEMPTS = 5;
 const LOCK_WINDOW_MS = 15 * 60 * 1000;
 const TOKEN_TTL_SECONDS = 12 * 60 * 60;
+const OTP_TTL_MS = 5 * 60 * 1000;
+const CHALLENGE_TTL_MS = 15 * 60 * 1000;
+const OTP_COOLDOWN_MS = 45 * 1000;
+const OTP_MAX_ATTEMPTS = 5;
+const OTP_MAX_RESENDS = 3;
+const OTP_SEND_WINDOW_MS = 15 * 60 * 1000;
+const OTP_MAX_CHALLENGES_PER_WINDOW = 5;
 const DUMMY_BCRYPT_HASH = "$2a$12$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234";
 
 const REFERRER_ORDER = ["LinkedIn", "GitHub", "Direct", "Instagram", "Google Search", "Other"];
@@ -29,19 +40,63 @@ const PROJECT_NAMES = ["LifeDrop", "Rudra Dance School", "Sodhi Growth Hub"];
 
 router.use(requireAdminSecurityHeaders);
 
-function getClientIp(req) {
-  const forwarded = req.headers["x-forwarded-for"];
-  if (typeof forwarded === "string" && forwarded.trim()) {
-    return forwarded.split(",")[0].trim();
-  }
-  return req.ip || req.socket?.remoteAddress || "0.0.0.0";
-}
-
 function getAttemptKey(ip, email) {
   return crypto
     .createHash("sha256")
     .update(`${ip}|${email}`)
     .digest("hex");
+}
+
+function getOtpSendThrottleKey(email) {
+  return crypto
+    .createHash("sha256")
+    .update(`otp_send|${email}`)
+    .digest("hex");
+}
+
+function computeOtpHash(challengeId, otp, jwtSecret) {
+  return crypto
+    .createHmac("sha256", jwtSecret)
+    .update(`${challengeId}:${otp}`)
+    .digest("hex");
+}
+
+function maskEmail(email) {
+  const parts = String(email || "").split("@");
+  if (parts.length !== 2) return "***";
+  const [local, domain] = parts;
+  if (local.length <= 1) return `*@${domain}`;
+  if (local.length === 2) return `${local[0]}*@${domain}`;
+  return `${local.slice(0, 2)}***@${domain}`;
+}
+
+function issueAdminSessionCookie(req, res, cfg) {
+  const token = jwt.sign(
+    { role: "admin", email: cfg.email },
+    cfg.jwtSecret,
+    { algorithm: "HS256", expiresIn: TOKEN_TTL_SECONDS }
+  );
+
+  res.cookie(ADMIN_COOKIE_NAME, token, {
+    httpOnly: true,
+    secure: isSecureCookie(req),
+    sameSite: "strict",
+    path: "/",
+    maxAge: TOKEN_TTL_SECONDS * 1000,
+  });
+}
+
+function logOtpConfigMissingDiagnostics(routeContext) {
+  const rawKey = (process.env.RESEND_API_KEY || "").trim();
+  const rawFrom = (process.env.OTP_FROM_EMAIL || "").trim();
+  console.error("[Admin OTP Config Missing]", {
+    route: routeContext,
+    hasResendKey: Boolean(rawKey),
+    startsWithRe: rawKey.startsWith("re_"),
+    keyLen: rawKey.length,
+    hasFromEmail: Boolean(rawFrom),
+    otpEnabled: String(process.env.ADMIN_OTP_ENABLED || ""),
+  });
 }
 
 function isSecureCookie(req) {
@@ -174,22 +229,246 @@ router.post("/login", requireSameOriginCsrf, async (req, res) => {
       });
     }
 
-    // Success: clear failed attempts, sign JWT, set HttpOnly cookie
+    // Password verified — clear failed password attempts
     await AdminAuthAttempt.deleteOne({ key: attemptKey });
 
-    const token = jwt.sign(
-      { role: "admin", email: cfg.email },
-      cfg.jwtSecret,
-      { algorithm: "HS256", expiresIn: TOKEN_TTL_SECONDS }
+    // Allow skipping OTP ONLY when explicitly disabled outside production
+    if (!isOtpEnforced()) {
+      issueAdminSessionCookie(req, res, cfg);
+      return res.status(200).json({
+        ok: true,
+        authenticated: true,
+        email: cfg.email,
+      });
+    }
+
+    // Fail closed if Resend API key is missing
+    if (!getResendConfig().configured) {
+      logOtpConfigMissingDiagnostics("POST /api/admin/login");
+      return res.status(500).json({
+        ok: false,
+        error: "Email OTP service is not configured.",
+      });
+    }
+
+    // Throttle OTP challenge creation per email to protect Resend quota
+    const sendKey = getOtpSendThrottleKey(cfg.email);
+    const sendThrottle = await AdminAuthAttempt.findOne({ key: sendKey });
+    const inSendWindow =
+      sendThrottle && now.getTime() - sendThrottle.firstAttemptAt.getTime() < OTP_SEND_WINDOW_MS;
+
+    if (inSendWindow && sendThrottle.attempts >= OTP_MAX_CHALLENGES_PER_WINDOW) {
+      return res.status(429).json({
+        ok: false,
+        error: "Too many verification emails requested. Please wait 15 minutes and try again.",
+      });
+    }
+
+    const challengeId = crypto.randomBytes(24).toString("hex");
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const otpHash = computeOtpHash(challengeId, otp, cfg.jwtSecret);
+
+    // Send OTP via Resend FIRST so failed delivery never leaves a dead challenge
+    const sendResult = await sendAdminOtpEmail({
+      toEmail: cfg.email,
+      otp,
+      expiresMinutes: 5,
+    });
+
+    if (!sendResult.ok) {
+      if (sendResult.notConfigured) {
+        logOtpConfigMissingDiagnostics("POST /api/admin/login (sendResult)");
+        return res.status(500).json({
+          ok: false,
+          error: "Email OTP service is not configured.",
+        });
+      }
+      return res.status(502).json({
+        ok: false,
+        error: "Unable to send verification code. Please check your email configuration and try again.",
+      });
+    }
+
+    const sentAt = new Date();
+    const nextSendCount = inSendWindow ? sendThrottle.attempts + 1 : 1;
+    const firstSendAt = inSendWindow ? sendThrottle.firstAttemptAt : sentAt;
+
+    await AdminAuthAttempt.findOneAndUpdate(
+      { key: sendKey },
+      {
+        $set: {
+          attempts: nextSendCount,
+          firstAttemptAt: firstSendAt,
+          lockedUntil: null,
+          expiresAt: new Date(firstSendAt.getTime() + OTP_SEND_WINDOW_MS),
+        },
+      },
+      { upsert: true }
     );
 
-    res.cookie(ADMIN_COOKIE_NAME, token, {
-      httpOnly: true,
-      secure: isSecureCookie(req),
-      sameSite: "strict",
-      path: "/",
-      maxAge: TOKEN_TTL_SECONDS * 1000,
+    // Remove older active challenges for this admin email before persisting the new one
+    await AdminOtpChallenge.deleteMany({ email: cfg.email });
+
+    await AdminOtpChallenge.create({
+      challengeId,
+      email: cfg.email,
+      otpHash,
+      otpExpiresAt: new Date(sentAt.getTime() + OTP_TTL_MS),
+      challengeExpiresAt: new Date(sentAt.getTime() + CHALLENGE_TTL_MS),
+      attempts: 0,
+      resendCount: 0,
+      lastSentAt: sentAt,
+      ipHash: hashDailyIp(ip),
     });
+
+    return res.status(200).json({
+      ok: true,
+      requiresOtp: true,
+      challengeId,
+      maskedEmail: maskEmail(cfg.email),
+      expiresInSeconds: 300,
+      resendCooldownSeconds: 45,
+      resendsRemaining: OTP_MAX_RESENDS,
+    });
+  } catch (err) {
+    console.error("[Admin Login] Error:", err.message);
+    return res.status(500).json({
+      ok: false,
+      error: "Authentication failed.",
+    });
+  }
+});
+
+// POST /api/admin/login/verify-otp
+router.post("/login/verify-otp", requireSameOriginCsrf, async (req, res) => {
+  const cfg = getAdminConfig();
+  if (!cfg.configured) {
+    return res.status(503).json({
+      ok: false,
+      error: "Admin authentication is not configured.",
+    });
+  }
+
+  if (isOtpEnforced() && !getResendConfig().configured) {
+    logOtpConfigMissingDiagnostics("POST /api/admin/login/verify-otp");
+    return res.status(500).json({
+      ok: false,
+      error: "Email OTP service is not configured.",
+    });
+  }
+
+  const challengeId = typeof req.body?.challengeId === "string" ? req.body.challengeId.trim() : "";
+  const otp = typeof req.body?.otp === "string" ? req.body.otp.trim() : "";
+
+  if (!/^[a-f0-9]{48}$/.test(challengeId)) {
+    return res.status(400).json({
+      ok: false,
+      error: "Invalid verification session. Please sign in again.",
+      code: "CHALLENGE_EXPIRED",
+    });
+  }
+
+  if (!/^\d{6}$/.test(otp)) {
+    return res.status(400).json({
+      ok: false,
+      error: "Please enter a valid 6-digit verification code.",
+    });
+  }
+
+  const isDbConnected = await ensureDatabaseConnected();
+  if (!isDbConnected) {
+    return res.status(503).json({
+      ok: false,
+      error: "Database unavailable.",
+    });
+  }
+
+  const now = new Date();
+
+  try {
+    const challenge = await AdminOtpChallenge.findOne({
+      challengeId,
+      email: cfg.email,
+    });
+
+    if (!challenge || challenge.challengeExpiresAt <= now) {
+      if (challenge) {
+        await AdminOtpChallenge.deleteOne({ _id: challenge._id });
+      }
+      return res.status(401).json({
+        ok: false,
+        error: "Verification session expired. Please sign in again.",
+        code: "CHALLENGE_EXPIRED",
+      });
+    }
+
+    if (challenge.attempts >= OTP_MAX_ATTEMPTS) {
+      await AdminOtpChallenge.deleteOne({ _id: challenge._id });
+      return res.status(429).json({
+        ok: false,
+        error: "Too many incorrect codes. Please sign in again.",
+        code: "MAX_ATTEMPTS",
+      });
+    }
+
+    if (challenge.otpExpiresAt <= now) {
+      return res.status(401).json({
+        ok: false,
+        error: "Code expired. Click Resend OTP to get a new code.",
+        code: "OTP_EXPIRED",
+      });
+    }
+
+    const expectedHex = computeOtpHash(challengeId, otp, cfg.jwtSecret);
+    const storedBuf = Buffer.from(String(challenge.otpHash || ""), "hex");
+    const expectedBuf = Buffer.from(expectedHex, "hex");
+    const isMatch =
+      storedBuf.length > 0 &&
+      storedBuf.length === expectedBuf.length &&
+      crypto.timingSafeEqual(storedBuf, expectedBuf);
+
+    if (!isMatch) {
+      const updated = await AdminOtpChallenge.findOneAndUpdate(
+        { _id: challenge._id },
+        { $inc: { attempts: 1 } },
+        { new: true }
+      );
+
+      if (!updated || updated.attempts >= OTP_MAX_ATTEMPTS) {
+        await AdminOtpChallenge.deleteOne({ _id: challenge._id });
+        return res.status(429).json({
+          ok: false,
+          error: "Too many incorrect codes. Please sign in again.",
+          code: "MAX_ATTEMPTS",
+        });
+      }
+
+      const remainingAttempts = OTP_MAX_ATTEMPTS - updated.attempts;
+      return res.status(401).json({
+        ok: false,
+        error: `Incorrect verification code. ${remainingAttempts} attempt${remainingAttempts === 1 ? "" : "s"} remaining.`,
+        remainingAttempts,
+      });
+    }
+
+    // Atomically consume the challenge so the code can never be replayed
+    const consumed = await AdminOtpChallenge.findOneAndDelete({
+      challengeId,
+      email: cfg.email,
+      otpExpiresAt: { $gt: now },
+      challengeExpiresAt: { $gt: now },
+      attempts: { $lt: OTP_MAX_ATTEMPTS },
+    });
+
+    if (!consumed) {
+      return res.status(401).json({
+        ok: false,
+        error: "Verification session expired or already used. Please sign in again.",
+        code: "CHALLENGE_EXPIRED",
+      });
+    }
+
+    issueAdminSessionCookie(req, res, cfg);
 
     return res.status(200).json({
       ok: true,
@@ -197,10 +476,146 @@ router.post("/login", requireSameOriginCsrf, async (req, res) => {
       email: cfg.email,
     });
   } catch (err) {
-    console.error("[Admin Login] Error:", err.message);
+    console.error("[Admin Verify OTP] Error:", err.message);
     return res.status(500).json({
       ok: false,
-      error: "Authentication failed.",
+      error: "Verification failed.",
+    });
+  }
+});
+
+// POST /api/admin/login/resend-otp
+router.post("/login/resend-otp", requireSameOriginCsrf, async (req, res) => {
+  const cfg = getAdminConfig();
+  if (!cfg.configured) {
+    return res.status(503).json({
+      ok: false,
+      error: "Admin authentication is not configured.",
+    });
+  }
+
+  if (isOtpEnforced() && !getResendConfig().configured) {
+    logOtpConfigMissingDiagnostics("POST /api/admin/login/resend-otp");
+    return res.status(500).json({
+      ok: false,
+      error: "Email OTP service is not configured.",
+    });
+  }
+
+  const challengeId = typeof req.body?.challengeId === "string" ? req.body.challengeId.trim() : "";
+  if (!/^[a-f0-9]{48}$/.test(challengeId)) {
+    return res.status(400).json({
+      ok: false,
+      error: "Invalid verification session. Please sign in again.",
+      code: "CHALLENGE_EXPIRED",
+    });
+  }
+
+  const isDbConnected = await ensureDatabaseConnected();
+  if (!isDbConnected) {
+    return res.status(503).json({
+      ok: false,
+      error: "Database unavailable.",
+    });
+  }
+
+  const now = new Date();
+
+  try {
+    const challenge = await AdminOtpChallenge.findOne({
+      challengeId,
+      email: cfg.email,
+    });
+
+    if (!challenge || challenge.challengeExpiresAt <= now) {
+      if (challenge) {
+        await AdminOtpChallenge.deleteOne({ _id: challenge._id });
+      }
+      return res.status(401).json({
+        ok: false,
+        error: "Verification session expired. Please sign in again.",
+        code: "CHALLENGE_EXPIRED",
+      });
+    }
+
+    if (challenge.resendCount >= OTP_MAX_RESENDS) {
+      await AdminOtpChallenge.deleteOne({ _id: challenge._id });
+      return res.status(429).json({
+        ok: false,
+        error: "Maximum resend limit reached. Please sign in again.",
+        code: "MAX_RESENDS",
+      });
+    }
+
+    const elapsedMs = now.getTime() - challenge.lastSentAt.getTime();
+    if (elapsedMs < OTP_COOLDOWN_MS) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((OTP_COOLDOWN_MS - elapsedMs) / 1000));
+      return res.status(429).json({
+        ok: false,
+        error: `Please wait ${retryAfterSeconds}s before requesting another code.`,
+        retryAfterSeconds,
+      });
+    }
+
+    const newOtp = crypto.randomInt(100000, 1000000).toString();
+    const newOtpHash = computeOtpHash(challenge.challengeId, newOtp, cfg.jwtSecret);
+
+    // Send first; only update challenge & increment resendCount after 2xx from Resend
+    const sendResult = await sendAdminOtpEmail({
+      toEmail: cfg.email,
+      otp: newOtp,
+      expiresMinutes: 5,
+    });
+
+    if (!sendResult.ok) {
+      if (sendResult.notConfigured) {
+        logOtpConfigMissingDiagnostics("POST /api/admin/login/resend-otp (sendResult)");
+        return res.status(500).json({
+          ok: false,
+          error: "Email OTP service is not configured.",
+        });
+      }
+      return res.status(502).json({
+        ok: false,
+        error: "Unable to send verification email right now. Please try again shortly.",
+      });
+    }
+
+    const sentAt = new Date();
+    const updated = await AdminOtpChallenge.findOneAndUpdate(
+      { _id: challenge._id, resendCount: { $lt: OTP_MAX_RESENDS } },
+      {
+        $set: {
+          otpHash: newOtpHash,
+          otpExpiresAt: new Date(sentAt.getTime() + OTP_TTL_MS),
+          lastSentAt: sentAt,
+          attempts: 0,
+        },
+        $inc: { resendCount: 1 },
+      },
+      { new: true }
+    );
+
+    if (!updated) {
+      return res.status(429).json({
+        ok: false,
+        error: "Maximum resend limit reached. Please sign in again.",
+        code: "MAX_RESENDS",
+      });
+    }
+
+    return res.status(200).json({
+      ok: true,
+      maskedEmail: maskEmail(cfg.email),
+      expiresInSeconds: 300,
+      resendCooldownSeconds: 45,
+      resendsRemaining: Math.max(0, OTP_MAX_RESENDS - updated.resendCount),
+    });
+  } catch (err) {
+    console.error("[Admin Resend OTP] Error:", err.message);
+    return res.status(500).json({
+      ok: false,
+      error: "Unable to resend verification code.",
     });
   }
 });
