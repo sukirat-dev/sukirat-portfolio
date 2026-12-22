@@ -472,11 +472,13 @@
         error: document.getElementById("error-phone"),
         validate: (val) => {
           const trimmed = val.trim();
-          if (!trimmed) return "";
+          if (!trimmed) {
+            return "Please enter a valid WhatsApp / phone number.";
+          }
           const digits = trimmed.replace(/\D/g, "").replace(/^0+/, "");
           return digits.length >= 10 && digits.length <= 15
             ? ""
-            : "Please enter a valid 10 to 15 digit phone / WhatsApp number.";
+            : "Please enter a valid WhatsApp / phone number.";
         },
       },
       {

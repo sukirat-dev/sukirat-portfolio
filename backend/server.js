@@ -73,8 +73,9 @@ function validateContactPayload(body) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 160) {
     errors.email = "Please enter a valid email address.";
   }
-  if (!phoneCheck.valid) {
-    errors.phone = phoneCheck.error;
+  if (!phoneCheck.valid || !phoneCheck.normalized) {
+    errors.phone =
+      phoneCheck.error || "Please enter a valid WhatsApp / phone number (10 to 15 digits).";
   }
   if (subject.length < 3 || subject.length > 160) {
     errors.subject = "Please enter a subject (3 to 160 characters).";
