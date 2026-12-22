@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Portfolio Analytics — Sukirat Singh</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="/analytics.css" />
+</head>
+
+<body>
+  <!-- Ambient warm bronze & champagne-gold orbs drifting behind frosted glass -->
+  <div class="ambient-stage" aria-hidden="true">
+    <span class="orb orb--1"></span>
+    <span class="orb orb--2"></span>
+    <span class="orb orb--3"></span>
+    <span class="orb orb--4"></span>
+  </div>
+
+  <!-- Session Boot Loading State -->
+  <div class="boot-screen" id="boot-screen" aria-live="polite">
+    <div class="boot-card glass-card">
+      <span class="brand-mark" aria-hidden="true">S</span>
+      <p class="boot-label">Verifying Studio Session...</p>
+    </div>
+  </div>
+
+  <!-- Admin Login View (shown when unauthenticated) -->
+  <main class="login-screen is-hidden" id="login-screen" aria-label="Admin login">
+    <section class="login-card glass-card">
+      <div class="login-brand">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <span class="login-kicker">Private Studio Access</span>
+      </div>
+
+      <h1 class="editorial-title login-title">
+        <span>PORTFOLIO</span>
+        <span class="gold">ANALYTICS</span>
+      </h1>
+      <p class="login-subtitle">Authenticate with your administrator credentials to inspect metrics and enquiries.</p>
+
+      <form id="login-form" class="login-form" novalidate>
+        <div class="login-field">
+          <label for="login-email">Admin Email</label>
+          <input id="login-email" name="email" type="email" autocomplete="username" placeholder="admin@domain.com"
+            required />
+        </div>
+
+        <div class="login-field">
+          <label for="login-password">Password</label>
+          <div class="password-wrap">
+            <input id="login-password" name="password" type="password" autocomplete="current-password"
+              placeholder="Enter password" required />
+            <button type="button" class="toggle-password" id="toggle-password" aria-label="Show password"
+              aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z" />
+                <circle cx="12" cy="12" r="2.8" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <p class="login-error" id="login-error" role="alert"></p>
+
+        <button type="submit" class="gold-btn" id="login-submit">
+          <span id="login-submit-label">Sign In</span>
+        </button>
+      </form>
+    </section>
+  </main>
+
+  <!-- Authenticated Dashboard Shell -->
+  <div class="dashboard-shell is-hidden" id="dashboard-shell">
+    <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- Left Frosted-Glass Sidebar -->
+    <aside class="sidebar glass-card" id="sidebar" aria-label="Analytics navigation">
+      <div class="sidebar-header">
+        <div class="brand-lockup">
+          <span class="brand-mark" aria-hidden="true">S</span>
+          <span class="brand-name">SUKIRAT SINGH</span>
+        </div>
+        <button type="button" class="sidebar-close" id="sidebar-close" aria-label="Close navigation">&times;</button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button type="button" class="sidebar-tab is-active" data-tab="overview">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <rect x="3" y="3" width="7.5" height="7.5" rx="2" />
+            <rect x="13.5" y="3" width="7.5" height="7.5" rx="2" />
+            <rect x="3" y="13.5" width="7.5" height="7.5" rx="2" />
+            <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" />
+          </svg>
+          <span>Overview</span>
+        </button>
+
+        <button type="button" class="sidebar-tab" data-tab="live">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+            <path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4" stroke-linecap="round" />
+            <path d="M19.1 4.9a10 10 0 0 1 0 14.2M4.9 19.1a10 10 0 0 1 0-14.2" stroke-linecap="round" />
+          </svg>
+          <span>Live Visitors</span>
+        </button>
+
+        <button type="button" class="sidebar-tab" data-tab="projects">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M3 7a2 2 0 0 1 2-2h4.2l2 2.2H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
+          </svg>
+          <span>Projects</span>
+        </button>
+
+        <button type="button" class="sidebar-tab" data-tab="referrers">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <circle cx="18" cy="5.5" r="2.5" />
+            <circle cx="6" cy="12" r="2.5" />
+            <circle cx="18" cy="18.5" r="2.5" />
+            <path d="m8.2 10.8 7.5-4.1M8.2 13.2l7.5 4.1" />
+          </svg>
+        <span>Referrers</span>
+        </button>
+
+        <button type="button" class="sidebar-tab" data-tab="leads">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2.5" />
+            <path d="m4 7 8 6 8-6" />
+          </svg>
+          <span>Leads</span>
+        </button>
+
+        <button type="button" class="sidebar-tab" data-tab="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+          </svg>
+          <span>Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" class="logout-btn" id="sidebar-logout">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" stroke-linecap="round"
+              stroke-linejoin="round" />
+          </svg>
+          <span>Logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Top Glass Bar -->
+      <header class="topbar glass-card">
+        <div class="topbar-left">
+          <button type="button" class="menu-trigger" id="menu-trigger" aria-label="Open navigation">
+            <span></span>
+            <span></span>
+          </button>
+
+          <div class="breadcrumb">
+            <span class="crumb-muted">sukirat-portfolio.vercel.app</span>
+            <span class="crumb-sep">/</span>
+            <span class="crumb-current">Analytics</span>
+          </div>
+
+          <div class="online-pill" id="online-pill">
+            <span class="online-dot" aria-hidden="true"></span>
+            <span id="online-count-text">0 online</span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <label class="range-select-wrap" for="range-select">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="17" rx="2.5" />
+              <path d="M16 2v4M8 2v4M3 9.5h18" stroke-linecap="round" />
+            </svg>
+            <select id="range-select" aria-label="Select date range">
+              <option value="7d">Last 7 days</option>
+              <option value="30d" selected>Last 30 days</option>
+              <option value="all">All time</option>
+            </select>
+          </label>
+
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" stroke-linecap="round" />
+            </svg>
+            <input id="search-input" type="search" placeholder="Filter visitors, source, leads..."
+              aria-label="Filter dashboard records" />
+          </div>
+        </div>
+      </header>
+
+      <!-- Editorial Page Title -->
+      <div class="page-head">
+        <h1 class="editorial-title">
+          <span>PORTFOLIO</span>
+          <span class="gold">ANALYTICS</span>
+        </h1>
+        <p class="page-meta" id="page-meta">Loading telemetry...</p>
+      </div>
+
+      <!-- TAB 1: OVERVIEW -->
+      <section class="tab-panel is-active" id="tab-overview" aria-label="Overview analytics">
+        <div class="kpi-grid">
+          <article class="glass-card kpi-card reveal-item" style="--stagger: 0;">
+            <span class="kpi-label">Total Visitors</span>
+            <div class="kpi-row">
+              <span class="kpi-value" id="kpi-total">0</span>
+              <span class="kpi-pill" id="kpi-total-change">&mdash;</span>
+            </div>
+            <span class="kpi-sub" id="kpi-total-sub">Pageviews in period</span>
+          </article>
+
+          <article class="glass-card kpi-card reveal-item" style="--stagger: 1;">
+            <span class="kpi-label">Unique Visitors</span>
+            <div class="kpi-row">
+              <span class="kpi-value" id="kpi-unique">0</span>
+              <span class="kpi-pill" id="kpi-unique-change">&mdash;</span>
+            </div>
+            <span class="kpi-sub">Hashed daily sessions</span>
+          </article>
+
+          <article class="glass-card kpi-card reveal-item" style="--stagger: 2;">
+            <span class="kpi-label">Project Clicks</span>
+            <div class="kpi-row">
+              <span class="kpi-value" id="kpi-projects">0</span>
+              <span class="kpi-pill" id="kpi-projects-change">&mdash;</span>
+            </div>
+            <span class="kpi-sub">Live Demo &amp; GitHub</span>
+          </article>
+
+          <article class="glass-card kpi-card reveal-item" style="--stagger: 3;">
+            <span class="kpi-label">Contact &amp; WhatsApp</span>
+            <div class="kpi-row">
+              <span class="kpi-value" id="kpi-leads">0</span>
+              <span class="kpi-pill" id="kpi-leads-change">&mdash;</span>
+            </div>
+            <span class="kpi-sub">Form leads &amp; direct chats</span>
+          </article>
+        </div>
+
+        <!-- Middle Row: 65% / 35% -->
+        <div class="mid-grid">
+          <article class="glass-card chart-card reveal-item" style="--stagger: 4;">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Visitors &amp; Pageviews</h2>
+                <p class="card-subtitle" id="chart-subtitle">Daily volume</p>
+              </div>
+              <div class="chart-legend">
+                <span class="legend-item"><i class="legend-line"></i>Pageviews</span>
+              </div>
+            </div>
+            <div class="chart-wrap" id="chart-wrap">
+              <svg id="traffic-chart" viewBox="0 0 720 250" preserveAspectRatio="none" role="img"
+                aria-label="Daily visitors and pageviews area chart"></svg>
+              <div class="chart-tooltip is-hidden" id="chart-tooltip"></div>
+              <div class="empty-state is-hidden" id="chart-empty">No data yet</div>
+            </div>
+          </article>
+
+          <article class="glass-card bars-card reveal-item" style="--stagger: 5;">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Top Referrers</h2>
+                <p class="card-subtitle">Views by source</p>
+              </div>
+            </div>
+            <div class="bars-list" id="referrers-bars"></div>
+          </article>
+        </div>
+
+        <!-- Bottom Row: 60% / 40% -->
+        <div class="bottom-grid">
+          <article class="glass-card table-card reveal-item" style="--stagger: 6;">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Recent Visitors</h2>
+                <p class="card-subtitle">Latest privacy-safe pageviews</p>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>LOCATION</th>
+                    <th>SOURCE</th>
+                    <th>DEVICE</th>
+                    <th>PAGE</th>
+                    <th class="col-right">TIME</th>
+                  </tr>
+                </thead>
+                <tbody id="recent-visitors-body"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="glass-card bars-card reveal-item" style="--stagger: 7;">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Project &amp; Link Clicks</h2>
+                <p class="card-subtitle">Clicks &amp; engagement</p>
+              </div>
+            </div>
+            <div class="bars-list" id="clicks-bars"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 2: LIVE VISITORS -->
+      <section class="tab-panel" id="tab-live" aria-label="Live visitors">
+        <article class="glass-card table-card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Active Sessions (Last 5 Minutes)</h2>
+              <p class="card-subtitle">Auto-refreshes every 30 seconds</p>
+            </div>
+            <button type="button" class="subtle-btn" id="refresh-live-btn">Refresh</button>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>LOCATION</th>
+                  <th>SOURCE</th>
+                  <th>DEVICE</th>
+                  <th>CURRENT PAGE</th>
+                  <th class="col-right">LAST PING</th>
+                </tr>
+              </thead>
+              <tbody id="live-visitors-body"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- TAB 3: PROJECTS -->
+      <section class="tab-panel" id="tab-projects" aria-label="Project clicks breakdown">
+        <div class="projects-analytics-grid" id="projects-breakdown-grid"></div>
+        <article class="glass-card bars-card engagement-card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Direct Engagement &amp; CV Actions</h2>
+              <p class="card-subtitle">WhatsApp, CV downloads, and contact form submissions</p>
+            </div>
+          </div>
+          <div class="bars-list" id="engagement-bars"></div>
+        </article>
+      </section>
+
+      <!-- TAB 4: REFERRERS -->
+      <section class="tab-panel" id="tab-referrers" aria-label="Referrers and UTM sources">
+        <article class="glass-card table-card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Referrer &amp; UTM Attribution</h2>
+              <p class="card-subtitle">Full source, hostname, and campaign breakdown</p>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>SOURCE</th>
+                  <th>HOST</th>
+                  <th>UTM SOURCE</th>
+                  <th>UTM MEDIUM</th>
+                  <th>UTM CAMPAIGN</th>
+                  <th class="col-right">VIEWS</th>
+                  <th class="col-right">UNIQUE</th>
+                </tr>
+              </thead>
+              <tbody id="referrers-full-body"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- TAB 5: LEADS -->
+      <section class="tab-panel" id="tab-leads" aria-label="Contact form leads">
+        <article class="glass-card table-card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Contact Form Submissions</h2>
+              <p class="card-subtitle">Stored safely in MongoDB alongside Telegram alert status</p>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>VISITOR</th>
+                  <th>SUBJECT &amp; MESSAGE</th>
+                  <th>STATUS</th>
+                  <th>SUBMITTED</th>
+                  <th class="col-right">ACTIONS</th>
+                </tr>
+              </thead>
+              <tbody id="leads-body"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- TAB 6: SETTINGS -->
+      <section class="tab-panel" id="tab-settings" aria-label="Analytics settings">
+        <div class="settings-grid">
+          <article class="glass-card settings-card">
+            <h2 class="card-title">Active Admin Session</h2>
+            <p class="card-subtitle">Protected by HttpOnly Strict JWT cookie</p>
+            <div class="settings-meta">
+              <div class="meta-row">
+                <span class="meta-key">Authenticated As</span>
+                <span class="meta-val" id="settings-admin-email">&mdash;</span>
+              </div>
+              <div class="meta-row">
+                <span class="meta-key">Session TTL</span>
+                <span class="meta-val">12 hours</span>
+              </div>
+            </div>
+            <button type="button" class="gold-btn settings-logout" id="settings-logout">Sign Out</button>
+          </article>
+
+          <article class="glass-card settings-card">
+            <h2 class="card-title">Browser Privacy Exclusion</h2>
+            <p class="card-subtitle">
+              Exclude your own visits on this browser from being counted in public analytics.
+            </p>
+            <div class="toggle-row">
+              <div>
+                <span class="toggle-title">Exclude my own browser</span>
+                <span class="toggle-desc" id="exclude-status-text">Currently tracking normal visits</span>
+              </div>
+              <button type="button" class="switch-btn" id="exclude-browser-toggle" role="switch" aria-checked="false"
+                aria-label="Exclude my own browser from analytics">
+                <span class="switch-thumb"></span>
+              </button>
+            </div>
+          </article>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="/analytics.js"></script>
+</body>
+
+</html>
+

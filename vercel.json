@@ -18,6 +18,22 @@
       "use": "@vercel/static"
     },
     {
+      "src": "frontend/tracker.js",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "frontend/studio-analytics.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "frontend/analytics.css",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "frontend/analytics.js",
+      "use": "@vercel/static"
+    },
+    {
       "src": "frontend/RUDRA.png",
       "use": "@vercel/static"
     },
@@ -34,14 +50,41 @@
       "use": "@vercel/static"
     },
     {
+      "src": "public/robots.txt",
+      "use": "@vercel/static"
+    },
+    {
       "src": "frontend/frames/**",
       "use": "@vercel/static"
     }
   ],
   "routes": [
     {
+      "src": "/api/admin/(.*)",
+      "dest": "/backend/server.js",
+      "headers": {
+        "X-Robots-Tag": "noindex, nofollow",
+        "Cache-Control": "no-store, private"
+      }
+    },
+    {
       "src": "/api/(.*)",
       "dest": "/backend/server.js"
+    },
+    {
+      "src": "/studio-analytics",
+      "dest": "/frontend/studio-analytics.html",
+      "headers": {
+        "X-Robots-Tag": "noindex, nofollow",
+        "Cache-Control": "no-store, private",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "strict-origin-when-cross-origin"
+      }
+    },
+    {
+      "src": "/robots.txt",
+      "dest": "/public/robots.txt"
     },
     {
       "src": "/Sukirat_Singh_Full_Stack_CV.pdf",
@@ -73,6 +116,18 @@
     {
       "src": "/script.js",
       "dest": "/frontend/script.js"
+    },
+    {
+      "src": "/tracker.js",
+      "dest": "/frontend/tracker.js"
+    },
+    {
+      "src": "/analytics.css",
+      "dest": "/frontend/analytics.css"
+    },
+    {
+      "src": "/analytics.js",
+      "dest": "/frontend/analytics.js"
     },
     {
       "src": "/(.*)",

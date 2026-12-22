@@ -3,17 +3,23 @@ const path = require("path");
 require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
 
 const express = require("express");
+const cookieParser = require("cookie-parser");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const mongoose = require("mongoose");
 
 const Contact = require("./models/Contact");
+const { ensureDatabaseConnected } = require("./utils/db");
 const { getTelegramConfigStatus, sendContactTelegramNotification } = require("./services/telegram");
+const { applyAdminSecurityHeaders } = require("./middleware/adminAuth");
+const analyticsRoutes = require("./routes/analytics");
+const adminRoutes = require("./routes/admin");
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const DUPLICATE_WINDOW_MS = 5 * 60 * 1000;
-let dbConnectionPromise = null;
+const rawDashboardPath = (process.env.ANALYTICS_DASHBOARD_PATH || "/studio-analytics").trim();
+const DASHBOARD_PATH = rawDashboardPath.startsWith("/") ? rawDashboardPath : `/${rawDashboardPath}`;
 
 // Trust Vercel / reverse-proxy headers for accurate client IP rate limiting
 app.set("trust proxy", 1);
@@ -23,6 +29,7 @@ app.use(
     contentSecurityPolicy: false,
   })
 );
+app.use(cookieParser());
 app.use(express.json({ limit: "16kb" }));
 
 // Rate limiter to protect contact endpoint from automated spam bursts
@@ -80,31 +87,8 @@ function createSubmissionHash({ email, subject, message }) {
     .digest("hex");
 }
 
-async function ensureDatabaseConnected() {
-  if (mongoose.connection.readyState === 1) {
-    return true;
-  }
-
-  const mongoUri = (process.env.MONGODB_URI || "").trim();
-  if (!mongoUri) {
-    return false;
-  }
-
-  if (!dbConnectionPromise) {
-    dbConnectionPromise = mongoose
-      .connect(mongoUri, {
-        serverSelectionTimeoutMS: 5000,
-      })
-      .then(() => true)
-      .catch((err) => {
-        console.error("MongoDB connection failed:", err.message);
-        dbConnectionPromise = null;
-        return false;
-      });
-  }
-
-  return dbConnectionPromise;
-}
+app.use("/api/analytics", analyticsRoutes);
+app.use("/api/admin", adminRoutes);
 
 app.get("/api/health", async (_req, res) => {
   await ensureDatabaseConnected();
@@ -208,6 +192,20 @@ app.post("/api/contact", contactLimiter, async (req, res) => {
 // Serve public assets from ../public and ../frontend
 const publicDir = path.resolve(__dirname, "../public");
 const frontendDir = path.resolve(__dirname, "../frontend");
+
+// Private unlisted admin analytics route (never linked in public HTML or sitemap)
+app.get(DASHBOARD_PATH, (_req, res) => {
+  applyAdminSecurityHeaders(res);
+  res.sendFile(path.join(frontendDir, "studio-analytics.html"));
+});
+
+app.use((req, res, next) => {
+  if (req.path === "/studio-analytics.html") {
+    return res.status(404).end();
+  }
+  return next();
+});
+
 app.use(express.static(publicDir));
 app.use(express.static(frontendDir));
 app.get("/", (_req, res) => res.sendFile(path.join(frontendDir, "index.html")));

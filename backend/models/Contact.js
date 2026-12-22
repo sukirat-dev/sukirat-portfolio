@@ -35,6 +35,11 @@ const contactSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    read: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
     smsNotification: {
       status: {
         type: String,

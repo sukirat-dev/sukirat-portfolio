@@ -568,6 +568,7 @@
 
         form.reset();
         setStatus("Thank you! Your message has been received and saved.", "is-info");
+        window.dispatchEvent(new CustomEvent("portfolio:contact-submitted"));
       } catch (_) {
         setStatus(
           "Could not reach the server. Please verify the Express backend is running and try again.",
